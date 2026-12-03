@@ -9,6 +9,7 @@ import team.incube.gsmc.domain.project.DataGsmProject
 import team.incube.gsmc.domain.project.adapter.out.openapi.dto.DataGsmApiResponseDto
 import team.incube.gsmc.domain.project.adapter.out.openapi.dto.DataGsmProjectPageDto
 import team.incube.gsmc.domain.project.adapter.out.openapi.dto.toDomain
+import team.incube.gsmc.domain.project.port.out.CacheSaveOutcome
 import team.incube.gsmc.domain.project.port.out.DataGsmProjectApiPort
 import team.incube.gsmc.domain.project.port.out.DataGsmProjectCachePort
 import team.incube.gsmc.global.annotation.PortDirection
@@ -92,9 +93,15 @@ class DataGsmProjectApiAdapter(
                     repeat(MAX_CACHE_GENERATION_ATTEMPTS) {
                         val version = dataGsmProjectCachePort.invalidationVersion()
                         val projects = fetchAllActiveProjects()
-                        if (dataGsmProjectCachePort.saveAllIfUnchanged(projects, version)) return@load projects
+                        when (dataGsmProjectCachePort.saveAllIfUnchanged(projects, version)) {
+                            // DataGSM 조회는 이미 성공했으므로, 캐시에 쓰지 못했을 뿐이어도 그대로 반환한다.
+                            CacheSaveOutcome.SAVED, CacheSaveOutcome.SAVE_FAILED -> return@load projects
+
+                            // 무효화 버전이 실제로 바뀌었다면 조회 결과가 이미 낡았으므로 최신 버전으로 다시 조회한다.
+                            CacheSaveOutcome.VERSION_CHANGED -> Unit
+                        }
                     }
-                    throw GsmcException(ErrorCode.DATAGSM_API_CALL_FAILED)
+                    throw GsmcException(ErrorCode.DATAGSM_PROJECT_CACHE_CONTENTION)
                 }
         }
     }

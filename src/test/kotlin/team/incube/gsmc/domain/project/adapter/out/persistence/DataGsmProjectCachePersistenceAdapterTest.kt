@@ -15,6 +15,7 @@ import org.springframework.data.redis.core.script.RedisScript
 import team.incube.gsmc.domain.project.DataGsmProject
 import team.incube.gsmc.domain.project.DataGsmProjectParticipant
 import team.incube.gsmc.domain.project.DataGsmProjectStatus
+import team.incube.gsmc.domain.project.port.out.CacheSaveOutcome
 import tools.jackson.databind.ObjectMapper
 import java.util.concurrent.TimeUnit
 
@@ -140,13 +141,33 @@ class DataGsmProjectCachePersistenceAdapterTest :
             }
         }
 
+        Given("무효화 버전을 조회할 때") {
+            Then("저장된 버전을 그대로 반환한다") {
+                every { valueOperations.get("dg-project:v2:invalidation-version") } returns "version-1"
+
+                adapter.invalidationVersion() shouldBe "version-1"
+            }
+
+            Then("버전이 없으면 null을 반환한다") {
+                every { valueOperations.get("dg-project:v2:invalidation-version") } returns null
+
+                adapter.invalidationVersion() shouldBe null
+            }
+
+            Then("Redis 조회가 실패하면 예외를 전파하지 않고 null을 반환한다") {
+                every { valueOperations.get("dg-project:v2:invalidation-version") } throws RuntimeException("Redis 장애")
+
+                adapter.invalidationVersion() shouldBe null
+            }
+        }
+
         Given("전체 목록을 새로 저장할 때") {
             Then("새 세대를 완성한 뒤 전체 캐시와 활성 포인터를 원자적으로 전환한다") {
                 every { objectMapper.writeValueAsString(projects) } returnsMany listOf("full-json", "participant-json")
                 every { hashOperations.putAll(any(), any()) } just runs
                 every { redisTemplate.execute(any<RedisScript<Long>>(), any(), *anyVararg()) } returns 1L
 
-                adapter.saveAllIfUnchanged(projects, null) shouldBe true
+                adapter.saveAllIfUnchanged(projects, null) shouldBe CacheSaveOutcome.SAVED
 
                 verify(exactly = 1) { hashOperations.putAll(any(), any()) }
                 verify(exactly = 1) {
@@ -171,10 +192,18 @@ class DataGsmProjectCachePersistenceAdapterTest :
                 every { objectMapper.writeValueAsString(emptyList<DataGsmProject>()) } returns "[]"
                 every { redisTemplate.execute(any<RedisScript<Long>>(), any(), *anyVararg()) } returns 1L
 
-                adapter.saveAllIfUnchanged(emptyList(), null) shouldBe true
+                adapter.saveAllIfUnchanged(emptyList(), null) shouldBe CacheSaveOutcome.SAVED
 
                 verify(exactly = 2) { redisTemplate.execute(any<RedisScript<Long>>(), any(), *anyVararg()) }
                 verify(exactly = 0) { hashOperations.putAll(any(), any()) }
+            }
+
+            Then("인덱스 세대 키가 eviction 등으로 사라지면 버전 변경과 구분해 저장 실패로 처리한다") {
+                every { objectMapper.writeValueAsString(projects) } returnsMany listOf("full-json", "participant-json")
+                every { hashOperations.putAll(any(), any()) } just runs
+                every { redisTemplate.execute(any<RedisScript<Long>>(), any(), *anyVararg()) } returns -1L
+
+                adapter.saveAllIfUnchanged(projects, null) shouldBe CacheSaveOutcome.SAVE_FAILED
             }
         }
 
@@ -205,7 +234,7 @@ class DataGsmProjectCachePersistenceAdapterTest :
                 every { redisTemplate.execute(any<RedisScript<Long>>(), any(), *anyVararg()) } returnsMany
                     listOf(1L, 0L)
 
-                adapter.saveAllIfUnchanged(projects, "previous-version") shouldBe false
+                adapter.saveAllIfUnchanged(projects, "previous-version") shouldBe CacheSaveOutcome.VERSION_CHANGED
 
                 verify(exactly = 1) {
                     redisTemplate.execute(
@@ -285,7 +314,62 @@ class DataGsmProjectCachePersistenceAdapterTest :
                 adapter.findAll() shouldBe null
 
                 every { objectMapper.writeValueAsString(projects) } throws RuntimeException("직렬화 실패")
-                adapter.saveAllIfUnchanged(projects, null)
+                adapter.saveAllIfUnchanged(projects, null) shouldBe CacheSaveOutcome.SAVE_FAILED
+            }
+        }
+
+        Given("DataGSM 이벤트 id 중복 여부를 확인할 때") {
+            Then("처음 보는 이벤트 id는 처리되지 않은 것으로 본다") {
+                every { redisTemplate.hasKey("dg-project:v2:event:evt_1") } returns false
+
+                adapter.isEventAlreadyProcessed("evt_1") shouldBe false
+            }
+
+            Then("이미 기록된 이벤트 id는 처리된 것으로 본다") {
+                every { redisTemplate.hasKey("dg-project:v2:event:evt_1") } returns true
+
+                adapter.isEventAlreadyProcessed("evt_1") shouldBe true
+            }
+
+            Then("Redis 조회가 실패하면 처리되지 않은 것으로 간주해 무효화를 막지 않는다") {
+                every { redisTemplate.hasKey("dg-project:v2:event:evt_1") } throws RuntimeException("Redis 장애")
+
+                adapter.isEventAlreadyProcessed("evt_1") shouldBe false
+            }
+
+            Then("이벤트 id를 처리 완료로 기록한다") {
+                every {
+                    valueOperations.set(
+                        "dg-project:v2:event:evt_1",
+                        "1",
+                        TimeUnit.HOURS.toMillis(24),
+                        TimeUnit.MILLISECONDS,
+                    )
+                } just runs
+
+                adapter.markEventProcessed("evt_1")
+
+                verify(exactly = 1) {
+                    valueOperations.set(
+                        "dg-project:v2:event:evt_1",
+                        "1",
+                        TimeUnit.HOURS.toMillis(24),
+                        TimeUnit.MILLISECONDS,
+                    )
+                }
+            }
+
+            Then("기록이 실패해도 예외를 외부로 전파하지 않는다") {
+                every {
+                    valueOperations.set(
+                        "dg-project:v2:event:evt_1",
+                        "1",
+                        TimeUnit.HOURS.toMillis(24),
+                        TimeUnit.MILLISECONDS,
+                    )
+                } throws RuntimeException("Redis 장애")
+
+                adapter.markEventProcessed("evt_1")
             }
         }
     })

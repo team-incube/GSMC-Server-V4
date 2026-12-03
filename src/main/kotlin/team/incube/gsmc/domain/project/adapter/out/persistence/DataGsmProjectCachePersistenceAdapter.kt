@@ -3,6 +3,7 @@ package team.incube.gsmc.domain.project.adapter.out.persistence
 import org.springframework.data.redis.core.RedisTemplate
 import org.springframework.data.redis.core.script.DefaultRedisScript
 import team.incube.gsmc.domain.project.DataGsmProject
+import team.incube.gsmc.domain.project.port.out.CacheSaveOutcome
 import team.incube.gsmc.domain.project.port.out.DataGsmProjectCachePort
 import team.incube.gsmc.global.annotation.PortDirection
 import team.incube.gsmc.global.annotation.adapter.Adapter
@@ -74,27 +75,33 @@ class DataGsmProjectCachePersistenceAdapter(
     override fun saveAllIfUnchanged(
         projects: List<DataGsmProject>,
         expectedVersion: String?,
-    ): Boolean =
+    ): CacheSaveOutcome =
         runCatching {
             val fullJson = objectMapper.writeValueAsString(projects)
             val generation = buildParticipantIndex(projects, CACHE_TTL_MILLIS)
-            redisTemplate.execute(
-                activateIfUnchangedScript,
-                listOf(
-                    INVALIDATION_VERSION_KEY,
-                    CACHE_KEY,
-                    participantIndexKey(generation),
-                    PARTICIPANT_INDEX_ACTIVE_KEY,
-                ),
-                expectedVersion ?: "",
-                fullJson,
-                CACHE_TTL_MILLIS.toString(),
-                generation,
-                (CACHE_TTL_MILLIS - INDEX_EXPIRY_MARGIN_MILLIS).toString(),
-            ) == 1L
+            when (
+                redisTemplate.execute(
+                    activateIfUnchangedScript,
+                    listOf(
+                        INVALIDATION_VERSION_KEY,
+                        CACHE_KEY,
+                        participantIndexKey(generation),
+                        PARTICIPANT_INDEX_ACTIVE_KEY,
+                    ),
+                    expectedVersion ?: "",
+                    fullJson,
+                    CACHE_TTL_MILLIS.toString(),
+                    generation,
+                    (CACHE_TTL_MILLIS - INDEX_EXPIRY_MARGIN_MILLIS).toString(),
+                )
+            ) {
+                1L -> CacheSaveOutcome.SAVED
+                0L -> CacheSaveOutcome.VERSION_CHANGED
+                else -> CacheSaveOutcome.SAVE_FAILED
+            }
         }.onFailure {
             logger().warn("DataGSM 프로젝트 캐시 저장에 실패했습니다. key={}", CACHE_KEY, it)
-        }.getOrDefault(true)
+        }.getOrDefault(CacheSaveOutcome.SAVE_FAILED)
 
     override fun invalidateAll() {
         redisTemplate.execute(
@@ -157,6 +164,26 @@ class DataGsmProjectCachePersistenceAdapter(
         return generation
     }
 
+    override fun isEventAlreadyProcessed(eventId: String): Boolean =
+        runCatching { redisTemplate.hasKey(eventProcessedKey(eventId)) == true }
+            .onFailure { logger().warn("DataGSM 이벤트 중복 여부 확인에 실패했습니다.", it) }
+            .getOrDefault(false)
+
+    override fun markEventProcessed(eventId: String) {
+        runCatching {
+            redisTemplate.opsForValue().set(
+                eventProcessedKey(eventId),
+                "1",
+                EVENT_PROCESSED_TTL_MILLIS,
+                TimeUnit.MILLISECONDS,
+            )
+        }.onFailure {
+            logger().warn("DataGSM 이벤트 처리 기록에 실패했습니다.", it)
+        }
+    }
+
+    private fun eventProcessedKey(eventId: String): String = "$EVENT_PROCESSED_PREFIX:$eventId"
+
     private fun invalidateParticipantIndex(generation: String) {
         redisTemplate.execute(
             invalidateIndexScript,
@@ -179,6 +206,8 @@ class DataGsmProjectCachePersistenceAdapter(
         const val INDEX_WRITE_BATCH_SIZE = 250
         const val INDEX_EXPIRY_MARGIN_MILLIS = 1_000L
         const val KEY_NOT_FOUND_TTL = -2L
+        const val EVENT_PROCESSED_PREFIX = "dg-project:v2:event"
+        val EVENT_PROCESSED_TTL_MILLIS = TimeUnit.HOURS.toMillis(24L)
 
         val prepareGenerationScript =
             DefaultRedisScript<Long>(
@@ -194,7 +223,7 @@ class DataGsmProjectCachePersistenceAdapter(
             DefaultRedisScript<Long>(
                 """
                 if (redis.call('GET', KEYS[1]) or '') ~= ARGV[1] then return 0 end
-                if redis.call('EXISTS', KEYS[3]) == 0 then return 0 end
+                if redis.call('EXISTS', KEYS[3]) == 0 then return -1 end
                 redis.call('SET', KEYS[2], ARGV[2], 'PX', ARGV[3])
                 redis.call('PEXPIRE', KEYS[3], ARGV[3])
                 redis.call('SET', KEYS[4], ARGV[4], 'PX', ARGV[5])

@@ -23,6 +23,7 @@ import team.incube.gsmc.domain.project.adapter.out.openapi.dto.DataGsmProjectDto
 import team.incube.gsmc.domain.project.adapter.out.openapi.dto.DataGsmProjectPageDto
 import team.incube.gsmc.domain.project.adapter.out.openapi.dto.DataGsmProjectParticipantDto
 import team.incube.gsmc.domain.project.adapter.out.openapi.dto.toDomain
+import team.incube.gsmc.domain.project.port.out.CacheSaveOutcome
 import team.incube.gsmc.domain.project.port.out.DataGsmProjectCachePort
 import team.incube.gsmc.global.exception.ErrorCode
 import team.incube.gsmc.global.exception.GsmcException
@@ -86,7 +87,7 @@ class DataGsmProjectApiAdapterTest :
             every { cachePort.isParticipantIndexAvailable() } returns false
             every { cachePort.saveParticipantIndex(any()) } just runs
             every { cachePort.invalidationVersion() } returns null
-            every { cachePort.saveAllIfUnchanged(any(), any()) } returns true
+            every { cachePort.saveAllIfUnchanged(any(), any()) } returns CacheSaveOutcome.SAVED
             every { participantIndexSingleFlight.load(any()) } answers {
                 firstArg<() -> List<DataGsmProject>?>().invoke()
             }
@@ -244,7 +245,8 @@ class DataGsmProjectApiAdapterTest :
                 val updatedDto = projectDto.copy(description = "새 설명")
                 every { cachePort.findAll() } returns null
                 every { cachePort.invalidationVersion() } returnsMany listOf(null, "new-version")
-                every { cachePort.saveAllIfUnchanged(any(), any()) } returnsMany listOf(false, true)
+                every { cachePort.saveAllIfUnchanged(any(), any()) } returnsMany
+                    listOf(CacheSaveOutcome.VERSION_CHANGED, CacheSaveOutcome.SAVED)
                 every { restClient.get() } returns uriSpec
                 every { uriSpec.uri(any<Function<org.springframework.web.util.UriBuilder, URI>>()) } returns requestSpec
                 every { requestSpec.retrieve() } returns responseSpec
@@ -261,6 +263,47 @@ class DataGsmProjectApiAdapterTest :
                 verify(exactly = 1) { cachePort.saveAllIfUnchanged(listOf(project), null) }
                 verify(exactly = 1) { cachePort.saveAllIfUnchanged(listOf(updated), "new-version") }
                 verify(exactly = 2) { restClient.get() }
+            }
+        }
+
+        Given("인덱스 세대 키가 TTL 만료나 eviction으로 사라져 캐시 저장만 실패할 때") {
+            Then("DataGSM 조회는 이미 성공했으므로 재시도 없이 조회한 목록을 그대로 반환한다") {
+                every { cachePort.findAll() } returns null
+                every { cachePort.saveAllIfUnchanged(any(), any()) } returns CacheSaveOutcome.SAVE_FAILED
+                every { restClient.get() } returns uriSpec
+                every { uriSpec.uri(any<Function<org.springframework.web.util.UriBuilder, URI>>()) } returns requestSpec
+                every { requestSpec.retrieve() } returns responseSpec
+                every {
+                    responseSpec.body(any<ParameterizedTypeReference<DataGsmApiResponseDto<DataGsmProjectPageDto>>>())
+                } returns DataGsmApiResponseDto(data = DataGsmProjectPageDto(1, 1, listOf(projectDto)))
+
+                adapter.findActiveProjectsByParticipantEmail(participant.participantEmail) shouldBe listOf(project)
+
+                // 버전 변경이 아니므로 다시 조회하지 않고 1회 호출로 끝낸다.
+                verify(exactly = 1) { restClient.get() }
+                verify(exactly = 1) { cachePort.saveAllIfUnchanged(any(), any()) }
+            }
+        }
+
+        Given("무효화 버전이 재시도 한도 내내 계속 바뀔 때") {
+            Then("DataGSM 호출은 매번 성공했어도 캐시 경합 오류로 응답하고 낡은 결과를 반환하지 않는다") {
+                every { cachePort.findAll() } returns null
+                every { cachePort.saveAllIfUnchanged(any(), any()) } returns CacheSaveOutcome.VERSION_CHANGED
+                every { restClient.get() } returns uriSpec
+                every { uriSpec.uri(any<Function<org.springframework.web.util.UriBuilder, URI>>()) } returns requestSpec
+                every { requestSpec.retrieve() } returns responseSpec
+                every {
+                    responseSpec.body(any<ParameterizedTypeReference<DataGsmApiResponseDto<DataGsmProjectPageDto>>>())
+                } returns DataGsmApiResponseDto(data = DataGsmProjectPageDto(1, 1, listOf(projectDto)))
+
+                val exception =
+                    shouldThrow<GsmcException> {
+                        adapter.findActiveProjectsByParticipantEmail(participant.participantEmail)
+                    }
+
+                exception.errorCode shouldBe ErrorCode.DATAGSM_PROJECT_CACHE_CONTENTION
+                verify(exactly = 3) { restClient.get() }
+                verify(exactly = 3) { cachePort.saveAllIfUnchanged(any(), any()) }
             }
         }
 
