@@ -9,6 +9,7 @@ import team.incube.gsmc.domain.project.DataGsmProject
 import team.incube.gsmc.domain.project.adapter.out.openapi.dto.DataGsmApiResponseDto
 import team.incube.gsmc.domain.project.adapter.out.openapi.dto.DataGsmProjectPageDto
 import team.incube.gsmc.domain.project.adapter.out.openapi.dto.toDomain
+import team.incube.gsmc.domain.project.port.out.CacheSaveOutcome
 import team.incube.gsmc.domain.project.port.out.DataGsmProjectApiPort
 import team.incube.gsmc.domain.project.port.out.DataGsmProjectCachePort
 import team.incube.gsmc.global.annotation.PortDirection
@@ -32,6 +33,7 @@ private const val MAX_PAGES = 50
 
 /** 일시적 실패에 대해 페이지 1건을 요청하는 최대 횟수입니다(최초 요청 포함). */
 private const val MAX_ATTEMPTS = 2
+private const val MAX_CACHE_GENERATION_ATTEMPTS = 3
 private val RETRY_BACKOFF: Duration = Duration.ofMillis(200)
 
 /**
@@ -87,7 +89,20 @@ class DataGsmProjectApiAdapter(
 
         return dataGsmProjectSingleFlight.load {
             dataGsmProjectCachePort.findAll()
-                ?: fetchAllActiveProjects().also(dataGsmProjectCachePort::saveAll)
+                ?: run {
+                    repeat(MAX_CACHE_GENERATION_ATTEMPTS) {
+                        val version = dataGsmProjectCachePort.invalidationVersion()
+                        val projects = fetchAllActiveProjects()
+                        when (dataGsmProjectCachePort.saveAllIfUnchanged(projects, version)) {
+                            // DataGSM 조회는 이미 성공했으므로, 캐시에 쓰지 못했을 뿐이어도 그대로 반환한다.
+                            CacheSaveOutcome.SAVED, CacheSaveOutcome.SAVE_FAILED -> return@load projects
+
+                            // 무효화 버전이 실제로 바뀌었다면 조회 결과가 이미 낡았으므로 최신 버전으로 다시 조회한다.
+                            CacheSaveOutcome.VERSION_CHANGED -> Unit
+                        }
+                    }
+                    throw GsmcException(ErrorCode.DATAGSM_PROJECT_CACHE_CONTENTION)
+                }
         }
     }
 
@@ -110,7 +125,11 @@ class DataGsmProjectApiAdapter(
                 fetchProjectPage(
                     mapOf("status" to ACTIVE_STATUS, "page" to page, "size" to PAGE_SIZE),
                     deadline,
-                ) ?: break
+                ) ?: if (page == 0) {
+                    break // 첫 페이지 404는 결과 없음으로 본다
+                } else {
+                    throw GsmcException(ErrorCode.DATAGSM_API_CALL_FAILED) // 일부만 받은 목록이 24시간 캐시되지 않게 한다
+                }
             if (pageDto.totalPages > MAX_PAGES) throw GsmcException(ErrorCode.DATAGSM_API_CALL_FAILED)
             result += pageDto.projects.map { it.toDomain() }
 
