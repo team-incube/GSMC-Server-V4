@@ -401,7 +401,7 @@ class DataGsmProjectApiAdapterTest :
                 shouldThrow<GsmcException> {
                     adapter.findActiveProjectsByParticipantEmail("student@gsm.hs.kr")
                 }.errorCode shouldBe ErrorCode.DATAGSM_API_CALL_FAILED
-                verify(exactly = 0) { cachePort.saveAll(any()) }
+                verify(exactly = 0) { cachePort.saveAllIfUnchanged(any(), any()) }
             }
         }
 
