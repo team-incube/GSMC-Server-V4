@@ -14,6 +14,7 @@ import team.incube.gsmc.domain.auth.port.out.UserPersistencePort
 import team.incube.gsmc.domain.user.StudentCohort
 import team.incube.gsmc.domain.user.User
 import team.incube.gsmc.domain.user.UserRole
+import team.incube.gsmc.domain.user.isTeacherOrAbove
 import team.incube.gsmc.global.annotation.PortDirection
 import team.incube.gsmc.global.annotation.port.Port
 import team.incube.gsmc.global.exception.ErrorCode
@@ -43,6 +44,7 @@ class LoginService(
      * @param redirectUri 인가 요청 시 사용한 리다이렉트 URI
      * @return 발급된 액세스·리프레시 토큰 및 만료 정보
      * @throws GsmcException state 불일치 시 [ErrorCode.INVALID_OAUTH_STATE]
+     * @throws GsmcException 계정 역할과 redirectUri 도메인(학생용·교사용)이 맞지 않으면 [ErrorCode.FORBIDDEN]
      */
     override fun execute(
         code: String,
@@ -57,6 +59,12 @@ class LoginService(
         val oAuthUserInfo = oAuthPort.getUserInfo(oAuthToken.accessToken)
 
         val user = transactionTemplate.execute { persistUser(oAuthUserInfo) }
+        // 학생은 학생용, 교사는 교사용 도메인에서만 로그인한다. 프론트는 403으로 잘못된 도메인 접속을 판단한다
+        if (user.userRole != UserRole.ROOT &&
+            user.userRole.isTeacherOrAbove() != oAuthPort.isAdminRedirectUri(redirectUri)
+        ) {
+            throw GsmcException(ErrorCode.FORBIDDEN)
+        }
 
         val accessToken = authTokenPort.generateAccessToken(user.userId, user.userRole)
         val refreshToken = authTokenPort.generateRefreshToken(user.userId)

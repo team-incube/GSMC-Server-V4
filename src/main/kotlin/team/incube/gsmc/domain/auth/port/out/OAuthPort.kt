@@ -43,4 +43,12 @@ interface OAuthPort {
      * @return 학교 구성원 정보
      */
     fun getUserInfo(accessToken: String): OAuthUserInfo
+
+    /**
+     * redirectUri가 교사용(admin) 프론트의 것인지 확인한다.
+     *
+     * @param redirectUri 로그인에 사용한 리다이렉트 URI
+     * @return 교사용 origin이면 true, 그 외(학생용)는 false
+     */
+    fun isAdminRedirectUri(redirectUri: String): Boolean
 }
