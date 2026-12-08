@@ -8,6 +8,7 @@ import io.mockk.clearAllMocks
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import org.springframework.transaction.annotation.Transactional
 import team.incube.gsmc.domain.category.Category
 import team.incube.gsmc.domain.category.CategoryType
 import team.incube.gsmc.domain.category.EvidenceType
@@ -168,6 +169,17 @@ class FetchScoreRankingServiceTest :
                         .errorCode shouldBe ErrorCode.INVALID_GRADE
                     shouldThrow<GsmcException> { service.execute(ScoreRankingQuery(1, 5, null)) }
                         .errorCode shouldBe ErrorCode.INVALID_CLASS_NUMBER
+                }
+            }
+        }
+
+        Given("순위 조회 메서드는") {
+            When("학생 목록과 점수 행을 따로 조회하므로") {
+                Then("같은 시점의 데이터로 계산하도록 읽기 전용 트랜잭션이 적용되어 있다") {
+                    FetchScoreRankingService::class.java
+                        .getMethod("execute", ScoreRankingQuery::class.java)
+                        .getAnnotation(Transactional::class.java)
+                        ?.readOnly shouldBe true
                 }
             }
         }

@@ -1,5 +1,6 @@
 package team.incube.gsmc.domain.score.service
 
+import org.springframework.transaction.annotation.Transactional
 import team.incube.gsmc.domain.category.CategoryType
 import team.incube.gsmc.domain.score.ScoreAggregator
 import team.incube.gsmc.domain.score.ScoreRanking
@@ -18,7 +19,7 @@ import team.incube.gsmc.global.util.requireTeacherOrAbove
 /**
  * 반·학년 단위 학생 순위 조회 유스케이스 구현 클래스입니다.
  * 교사 이상 권한만 호출할 수 있고, 승인된 점수만 반영합니다.
- * 학생 수와 무관하게 학생 조회 1회, 점수 행 조회 1회로 계산합니다.
+ * 학생 수와 무관하게 학생 조회 1회, 점수 행 조회 1회로 계산하며, 두 조회는 하나의 읽기 전용 트랜잭션에서 실행합니다.
  */
 @Port(direction = PortDirection.INBOUND)
 class FetchScoreRankingService(
@@ -31,6 +32,7 @@ class FetchScoreRankingService(
      * [ErrorCode.INVALID_GRADE]·[ErrorCode.INVALID_CLASS_NUMBER], 해당 학년 집계에서 제외되는 카테고리면
      * [ErrorCode.INVALID_CATEGORY_TYPE]
      */
+    @Transactional(readOnly = true)
     override fun execute(query: ScoreRankingQuery): List<ScoreRanking> {
         memberUtil.requireTeacherOrAbove()
         if (query.grade !in GRADE_RANGE) throw GsmcException(ErrorCode.INVALID_GRADE)
