@@ -1,6 +1,7 @@
 package team.incube.gsmc.domain.score.port.out
 
 import team.incube.gsmc.domain.category.CategoryType
+import team.incube.gsmc.domain.score.MemberPendingScore
 import team.incube.gsmc.domain.score.Score
 import team.incube.gsmc.domain.score.ScoreCalculationRow
 import team.incube.gsmc.domain.score.ScoreStatus
@@ -12,6 +13,9 @@ import team.incube.gsmc.domain.score.SearchPendingScoresQuery
  * 증빙·첨부 파일을 싣지 않는 [findCalculationRowsByUserIdIn]을 사용한다.
  */
 interface ScorePersistencePort {
+    /** 여러 회원의 현재 심사 대기 건수와 최근 수정 시각을 한 번에 조회한다. */
+    fun findPendingSummariesByUserIdIn(userIds: List<Long>): List<MemberPendingScore>
+
     /** 사용자의 DataGSM 프로젝트별 점수 상태를 조회한다. 중복 시 승인, 심사 중, 미완료, 반려 순으로 반환한다. */
     fun findStatusesByUserIdAndDgProjectIds(
         userId: Long,

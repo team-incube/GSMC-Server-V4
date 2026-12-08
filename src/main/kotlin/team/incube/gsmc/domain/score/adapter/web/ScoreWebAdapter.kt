@@ -5,6 +5,7 @@ import org.springframework.graphql.data.method.annotation.MutationMapping
 import org.springframework.graphql.data.method.annotation.QueryMapping
 import org.springframework.stereotype.Controller
 import team.incube.gsmc.domain.category.CategoryType
+import team.incube.gsmc.domain.score.MemberPendingScore
 import team.incube.gsmc.domain.score.MemberTotalScore
 import team.incube.gsmc.domain.score.Percentile
 import team.incube.gsmc.domain.score.Score
@@ -15,6 +16,7 @@ import team.incube.gsmc.domain.score.port.`in`.AppendMyScoreOnlyUseCase
 import team.incube.gsmc.domain.score.port.`in`.AppendMyScoreWithFileUseCase
 import team.incube.gsmc.domain.score.port.`in`.AppendMyScoreWithValueUseCase
 import team.incube.gsmc.domain.score.port.`in`.ApproveScoreUseCase
+import team.incube.gsmc.domain.score.port.`in`.FetchMemberPendingScoresUseCase
 import team.incube.gsmc.domain.score.port.`in`.FetchMyPercentInClassUseCase
 import team.incube.gsmc.domain.score.port.`in`.FetchMyPercentInGradeUseCase
 import team.incube.gsmc.domain.score.port.`in`.FetchMyScoresByCategoryUseCase
@@ -44,6 +46,7 @@ class ScoreWebAdapter(
     private val fetchMyTotalScoreUseCase: FetchMyTotalScoreUseCase,
     private val fetchTotalScoreUseCase: FetchTotalScoreUseCase,
     private val fetchTotalScoresUseCase: FetchTotalScoresUseCase,
+    private val fetchMemberPendingScoresUseCase: FetchMemberPendingScoresUseCase,
     private val fetchMyPercentInClassUseCase: FetchMyPercentInClassUseCase,
     private val fetchMyPercentInGradeUseCase: FetchMyPercentInGradeUseCase,
     private val fetchScoresByDgProjectIdUseCase: FetchScoresByDgProjectIdUseCase,
@@ -100,6 +103,11 @@ class ScoreWebAdapter(
         @Argument memberIds: List<Long>,
         @Argument includeApprovedOnly: Boolean?,
     ): List<MemberTotalScore> = fetchTotalScoresUseCase.execute(memberIds, includeApprovedOnly ?: true)
+
+    @QueryMapping
+    fun memberPendingScores(
+        @Argument memberIds: List<Long>,
+    ): List<MemberPendingScore> = fetchMemberPendingScoresUseCase.execute(memberIds)
 
     @QueryMapping
     fun myPercentInClass(
