@@ -18,8 +18,10 @@ import team.incube.gsmc.domain.category.CategoryType
 import team.incube.gsmc.domain.category.EvidenceType
 import team.incube.gsmc.domain.category.ScoreCalculationType
 import team.incube.gsmc.domain.score.Score
+import team.incube.gsmc.domain.score.ScoreRejection
 import team.incube.gsmc.domain.score.ScoreStatus
 import team.incube.gsmc.domain.score.port.out.ScorePersistencePort
+import team.incube.gsmc.domain.score.port.out.ScoreRejectionPersistencePort
 import team.incube.gsmc.domain.score.port.out.ScoreTotalCacheInvalidationPort
 import team.incube.gsmc.domain.user.UserRole
 import team.incube.gsmc.global.exception.ErrorCode
@@ -34,6 +36,7 @@ class RejectScoreServiceTest :
         val alertEventPublisherPort = mockk<AlertEventPublisherPort>()
         val scoreTotalCacheInvalidationPort = mockk<ScoreTotalCacheInvalidationPort>()
         val memberUtil = mockk<MemberUtil>()
+        val scoreRejectionPersistencePort = mockk<ScoreRejectionPersistencePort>()
         val service =
             RejectScoreService(
                 scorePersistencePort,
@@ -41,11 +44,14 @@ class RejectScoreServiceTest :
                 alertEventPublisherPort,
                 scoreTotalCacheInvalidationPort,
                 memberUtil,
+                scoreRejectionPersistencePort,
             )
 
         beforeEach {
             clearAllMocks()
             every { scoreTotalCacheInvalidationPort.invalidate(any()) } just runs
+            every { scoreRejectionPersistencePort.save(any()) } answers { firstArg() }
+            every { scoreRejectionPersistencePort.updateLatestReasonByScoreId(any(), any()) } just runs
         }
 
         fun score(status: ScoreStatus) =
@@ -105,6 +111,16 @@ class RejectScoreServiceTest :
                     verify(exactly = 1) {
                         alertEventPublisherPort.publish(match<Alert> { it.alertId == 200L })
                     }
+                    verify(exactly = 1) {
+                        scoreRejectionPersistencePort.save(
+                            match<ScoreRejection> {
+                                it.scoreId == 1L &&
+                                    it.categoryType == CategoryType.AWARD &&
+                                    it.categoryKoreanName == "수상경력" &&
+                                    it.rejectionReason == "증빙자료가 부족합니다"
+                            },
+                        )
+                    }
                 }
             }
 
@@ -127,6 +143,8 @@ class RejectScoreServiceTest :
                     verify(exactly = 0) { alertPersistencePort.save(any()) }
                     verify(exactly = 0) { alertEventPublisherPort.publish(any()) }
                     verify(exactly = 0) { scoreTotalCacheInvalidationPort.invalidate(any()) }
+                    verify(exactly = 0) { scoreRejectionPersistencePort.save(any()) }
+                    verify(exactly = 1) { scoreRejectionPersistencePort.updateLatestReasonByScoreId(1L, "새 사유") }
                 }
             }
 

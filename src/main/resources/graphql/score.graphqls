@@ -246,3 +246,44 @@ extend type Query {
     """교사 이상 권한이 반·학년 단위 학생 순위를 조회합니다. 점수 내림차순, 동점이면 이름 오름차순입니다."""
     scoreRanking(input: SearchScoreRankingInput!): [ScoreRankingPayload!]!
 }
+
+"""반려 사례 검색 조건입니다."""
+input SearchScoreRejectionInput {
+    """반려 연도입니다. 비우면 전체 연도를 조회합니다."""
+    year: Int
+    """카테고리 유형입니다. 비우면 전체 카테고리를 조회합니다. JLPT·JPT는 신청 당시 시험 종류로 거릅니다."""
+    categoryType: CategoryType
+    """페이지당 결과 수입니다. 기본값은 20이며 1 이상 100 이하여야 합니다."""
+    limit: Int = 20
+    """0부터 시작하는 페이지 번호입니다."""
+    page: Int = 0
+}
+
+"""반려 사례 한 건입니다. 학생 식별 정보는 포함하지 않습니다."""
+type ScoreRejection {
+    """카테고리 유형입니다. JLPT·JPT는 신청 당시 시험 종류입니다."""
+    categoryType: CategoryType!
+    """카테고리 한글명입니다."""
+    categoryKoreanName: String!
+    """활동명입니다. 활동명이 없는 카테고리는 null입니다."""
+    activityName: String
+    """반려 사유입니다."""
+    rejectionReason: String!
+    """반려 일시입니다."""
+    rejectedAt: DateTime!
+}
+
+"""반려 사례 검색의 페이지 응답입니다."""
+type ScoreRejectionPage {
+    """현재 페이지의 반려 사례 목록입니다. 최근 반려 순이며, 결과가 없으면 빈 배열입니다."""
+    items: [ScoreRejection!]!
+    """전체 페이지 수입니다."""
+    totalPages: Int!
+    """검색 조건에 맞는 전체 반려 사례 수입니다."""
+    totalElements: Int!
+}
+
+extend type Query {
+    """교사 이상 권한이 반려 사례를 연도·카테고리별로 최근 반려 순으로 조회합니다. 반려 후 재제출되거나 삭제된 점수의 사례도 포함합니다."""
+    scoreRejections(input: SearchScoreRejectionInput!): ScoreRejectionPage!
+}
