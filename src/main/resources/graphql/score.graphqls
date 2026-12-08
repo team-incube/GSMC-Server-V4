@@ -211,3 +211,28 @@ type Mutation {
     """교사 이상 권한이 점수를 삭제합니다."""
     deleteScore(scoreId: ID!): Boolean!
 }
+
+"""반·학년 순위 조회 조건입니다."""
+input SearchScoreRankingInput {
+    """학년입니다. 1 이상 3 이하여야 합니다."""
+    grade: Int!
+    """반입니다. 1 이상 4 이하이며, 비우면 학년 전체 순위를 조회합니다."""
+    classNumber: Int
+    """순위 기준 카테고리 유형입니다. 비우면 총점 기준입니다. JLPT·JPT는 같은 영역인 TOEIC 기준으로 계산합니다."""
+    categoryType: CategoryType
+}
+
+"""학생 한 명의 순위입니다."""
+type ScoreRankingPayload {
+    """1부터 시작하는 순위입니다. 동점이면 이름순으로 정렬하며 공동 순위는 없습니다."""
+    rank: Int!
+    """학생입니다."""
+    member: MemberPayload!
+    """순위 기준 점수입니다. 총점 또는 카테고리 인정 점수이며, 승인된 점수만 반영합니다."""
+    score: Int!
+}
+
+extend type Query {
+    """교사 이상 권한이 반·학년 단위 학생 순위를 조회합니다. 점수 내림차순, 동점이면 이름 오름차순입니다."""
+    scoreRanking(input: SearchScoreRankingInput!): [ScoreRankingPayload!]!
+}
