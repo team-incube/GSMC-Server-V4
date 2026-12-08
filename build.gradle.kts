@@ -62,6 +62,10 @@ dependencies {
     testImplementation(Libs.MOCKK)
     testImplementation(Libs.KOTEST_RUNNER)
     testImplementation(Libs.KOTEST_ASSERTIONS)
+    testImplementation(Libs.SPRING_BOOT_DATA_JPA_TEST)
+    testImplementation(Libs.SPRING_BOOT_TESTCONTAINERS)
+    testImplementation(Libs.TESTCONTAINERS_MYSQL)
+    testImplementation(Libs.TESTCONTAINERS_JUNIT)
     testCompileOnly(Libs.LOMBOK)
     kaptTest(Libs.LOMBOK)
 
