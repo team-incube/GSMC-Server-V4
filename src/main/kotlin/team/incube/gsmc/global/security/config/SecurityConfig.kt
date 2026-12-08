@@ -4,11 +4,13 @@ import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.core.env.Environment
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configurers.AuthorizeHttpRequestsConfigurer
 import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter
+import org.springframework.security.web.util.matcher.RequestMatcher
 import org.springframework.web.cors.CorsConfiguration
 import org.springframework.web.cors.CorsConfigurationSource
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource
@@ -29,6 +31,7 @@ class SecurityConfig(
     private val jwtAuthenticationEntryPoint: JwtAuthenticationEntryPoint,
     private val jwtAccessDeniedHandler: JwtAccessDeniedHandler,
     private val tokenInvalidationPort: TokenInvalidationPort,
+    private val environment: Environment,
 ) {
     init {
         if (graphqlAnonymousAccessEnabled) {
@@ -64,8 +67,8 @@ class SecurityConfig(
                 "/api/auth/signin",
                 "/api/auth/token/refresh",
                 "/api/events/datagsm/projects",
-                "/actuator/health/liveness",
-                "/actuator/health/readiness",
+                "/livez",
+                "/readyz",
                 "/swagger-ui.html",
                 "/swagger-ui/**",
                 "/v3/api-docs/**",
@@ -73,6 +76,9 @@ class SecurityConfig(
                 "/graphiql/**",
                 "/graphql/schema",
             ).permitAll()
+            // 관리 포트는 외부에 publish하지 않으므로 그 포트로 들어온 요청만 인증 없이 허용한다.
+            .requestMatchers(managementPortRequest)
+            .permitAll()
 
         if (graphqlAnonymousAccessEnabled) {
             auth.requestMatchers("/graphql").permitAll()
@@ -82,6 +88,12 @@ class SecurityConfig(
             .anyRequest()
             .authenticated()
     }
+
+    private val managementPortRequest =
+        RequestMatcher { request ->
+            val managementPort = environment.getProperty("local.management.port", Int::class.java)
+            managementPort != null && request.localPort == managementPort
+        }
 
     private val graphqlAnonymousAccessEnabled: Boolean
         get() = graphiqlEnabled && graphqlDevAnonymousAccessEnabled
