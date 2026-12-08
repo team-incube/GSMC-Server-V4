@@ -66,6 +66,7 @@ class LoginServiceTest :
                 )
             } returns OAuthTokenResult(accessToken = "oauth-access-token", refreshToken = null, expiresIn = 3600)
             every { oAuthPort.getUserInfo("oauth-access-token") } returns oAuthUserInfo
+            every { oAuthPort.isAdminRedirectUri(any()) } returns !oAuthUserInfo.isStudent
         }
 
         fun studentOAuthUserInfo() =
@@ -211,6 +212,52 @@ class LoginServiceTest :
                     userSlot.captured.userClassNumber shouldBe null
                     userSlot.captured.userNumber shouldBe null
                     verify(exactly = 1) { userEventPublisherPort.publishCohortChanged(emptySet()) }
+                }
+            }
+        }
+
+        Given("계정 역할과 redirectUri 도메인이 맞지 않을 때") {
+            listOf(
+                Triple(UserRole.STUDENT, true, "학생이 교사용 도메인"),
+                Triple(UserRole.TEACHER, false, "교사가 학생용 도메인"),
+                Triple(UserRole.HOMEROOM_TEACHER, false, "담임 교사가 학생용 도메인"),
+            ).forEach { (role, isAdminUri, case) ->
+                When("${case}에서 로그인하면") {
+                    Then("FORBIDDEN을 던지고 토큰을 발급·저장하지 않는다") {
+                        everySuccessfulTransaction()
+                        everyOAuthLogin(oAuthUserInfo = studentOAuthUserInfo())
+                        every { userPersistencePort.findByEmail("student@gsm.hs.kr") } returns
+                            studentUser().copy(userRole = role)
+                        every { oAuthPort.isAdminRedirectUri(any()) } returns isAdminUri
+
+                        shouldThrow<GsmcException> {
+                            loginService.execute("code", "state", "https://client.example.com/callback")
+                        }.errorCode shouldBe ErrorCode.FORBIDDEN
+                        verify(exactly = 0) { authTokenPort.generateRefreshToken(any()) }
+                        verify(exactly = 0) { refreshTokenPersistencePort.save(any(), any()) }
+                    }
+                }
+            }
+        }
+
+        Given("ROOT 계정일 때") {
+            listOf(true, false).forEach { isAdminUri ->
+                When("교사용 여부가 ${isAdminUri}인 도메인에서 로그인하면") {
+                    Then("거절하지 않고 토큰을 발급한다") {
+                        val root = studentUser().copy(userRole = UserRole.ROOT)
+                        everySuccessfulTransaction()
+                        everyOAuthLogin(oAuthUserInfo = studentOAuthUserInfo())
+                        every { userPersistencePort.findByEmail("student@gsm.hs.kr") } returns root
+                        every { oAuthPort.isAdminRedirectUri(any()) } returns isAdminUri
+                        every { authTokenPort.generateAccessToken(root.userId, UserRole.ROOT) } returns "access-token"
+                        every { authTokenPort.generateRefreshToken(root.userId) } returns "refresh-token"
+                        every { authTokenPort.accessTokenExpiresIn } returns 3600
+                        every { authTokenPort.refreshTokenExpiresIn } returns 7200
+                        every { refreshTokenPersistencePort.save(root.userId, "refresh-token") } just runs
+
+                        loginService.execute("code", "state", "https://client.example.com/callback").role shouldBe
+                            UserRole.ROOT
+                    }
                 }
             }
         }
