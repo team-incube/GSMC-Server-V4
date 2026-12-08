@@ -87,4 +87,8 @@ enum class ErrorCode(
     // 개발자
     INVALID_SCHOOL_INFO(HttpStatus.BAD_REQUEST, "학적 정보(학년·반·번호)가 올바르지 않습니다.", "BAD_REQUEST"),
     USER_HAS_RELATED_DATA(HttpStatus.CONFLICT, "관련 데이터가 있는 사용자는 삭제할 수 없습니다.", "CONFLICT"),
+
+    // 담임 학급
+    INVALID_HOMEROOM(HttpStatus.BAD_REQUEST, "담임 학급은 학년과 반을 함께 입력하거나 모두 비워야 합니다.", "BAD_REQUEST"),
+    HOMEROOM_ALREADY_ASSIGNED(HttpStatus.CONFLICT, "이미 다른 교사가 담임으로 등록된 학급입니다.", "CONFLICT"),
 }
