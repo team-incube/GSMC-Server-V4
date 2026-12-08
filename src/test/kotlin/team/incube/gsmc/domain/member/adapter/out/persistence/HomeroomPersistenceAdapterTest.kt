@@ -7,10 +7,14 @@ import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.mockk.clearAllMocks
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
+import jakarta.persistence.EntityManager
+import jakarta.persistence.LockModeType
 import org.springframework.dao.DataIntegrityViolationException
 import team.incube.gsmc.domain.member.Homeroom
 import team.incube.gsmc.domain.member.adapter.out.persistence.entity.HomeroomJpaEntity
 import team.incube.gsmc.domain.member.adapter.out.persistence.repository.HomeroomJpaRepository
+import team.incube.gsmc.domain.user.adapter.out.persistence.entity.UserJpaEntity
 import team.incube.gsmc.global.exception.ErrorCode
 import team.incube.gsmc.global.exception.GsmcException
 import java.sql.SQLIntegrityConstraintViolationException
@@ -18,9 +22,26 @@ import java.sql.SQLIntegrityConstraintViolationException
 class HomeroomPersistenceAdapterTest :
     BehaviorSpec({
         val repository = mockk<HomeroomJpaRepository>()
-        val adapter = HomeroomPersistenceAdapter(repository)
+        val entityManager = mockk<EntityManager>()
+        val adapter = HomeroomPersistenceAdapter(repository, entityManager)
 
         beforeEach { clearAllMocks() }
+
+        Given("교사 단위 잠금을 걸 때") {
+            When("교사 ID를 전달하면") {
+                Then("user_tb 행을 PESSIMISTIC_WRITE로 조회한다") {
+                    every {
+                        entityManager.find(UserJpaEntity::class.java, 1L, LockModeType.PESSIMISTIC_WRITE)
+                    } returns mockk()
+
+                    adapter.lockByUserId(1L)
+
+                    verify(exactly = 1) {
+                        entityManager.find(UserJpaEntity::class.java, 1L, LockModeType.PESSIMISTIC_WRITE)
+                    }
+                }
+            }
+        }
 
         Given("담임 학급을 저장할 때") {
             When("제약 위반이 없으면") {

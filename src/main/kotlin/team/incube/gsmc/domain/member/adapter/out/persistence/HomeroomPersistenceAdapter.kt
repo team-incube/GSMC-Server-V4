@@ -1,5 +1,7 @@
 package team.incube.gsmc.domain.member.adapter.out.persistence
 
+import jakarta.persistence.EntityManager
+import jakarta.persistence.LockModeType
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.data.repository.findByIdOrNull
 import team.incube.gsmc.domain.member.Homeroom
@@ -7,6 +9,7 @@ import team.incube.gsmc.domain.member.adapter.out.persistence.entity.toDomain
 import team.incube.gsmc.domain.member.adapter.out.persistence.entity.toEntity
 import team.incube.gsmc.domain.member.adapter.out.persistence.repository.HomeroomJpaRepository
 import team.incube.gsmc.domain.member.port.out.HomeroomPersistencePort
+import team.incube.gsmc.domain.user.adapter.out.persistence.entity.UserJpaEntity
 import team.incube.gsmc.global.annotation.PortDirection
 import team.incube.gsmc.global.annotation.adapter.Adapter
 import team.incube.gsmc.global.exception.ErrorCode
@@ -18,7 +21,16 @@ import team.incube.gsmc.global.exception.GsmcException
 @Adapter(direction = PortDirection.OUTBOUND)
 class HomeroomPersistenceAdapter(
     private val homeroomJpaRepository: HomeroomJpaRepository,
+    private val entityManager: EntityManager,
 ) : HomeroomPersistencePort {
+    /**
+     * 담임 학급 행은 첫 저장 전에는 없어서 잠글 수 없으므로, 항상 존재하는 `user_tb` 행을 잠근다.
+     * 같은 교사의 동시 첫 저장이 모두 신규 행으로 판단해 기본 키 충돌을 내는 것을 막는다.
+     */
+    override fun lockByUserId(userId: Long) {
+        entityManager.find(UserJpaEntity::class.java, userId, LockModeType.PESSIMISTIC_WRITE)
+    }
+
     override fun findByUserId(userId: Long): Homeroom? = homeroomJpaRepository.findByIdOrNull(userId)?.toDomain()
 
     override fun findByGradeAndClassNumber(

@@ -7,6 +7,14 @@ import team.incube.gsmc.domain.member.Homeroom
  */
 interface HomeroomPersistencePort {
     /**
+     * 같은 교사의 담임 학급 저장 요청을 직렬화하기 위해 교사 사용자 행에 쓰기 잠금을 건다.
+     * 잠금은 호출한 트랜잭션이 끝날 때까지 유지된다.
+     *
+     * @param userId 교사 사용자 식별자
+     */
+    fun lockByUserId(userId: Long)
+
+    /**
      * 교사의 담임 학급을 조회한다.
      *
      * @param userId 교사 사용자 식별자

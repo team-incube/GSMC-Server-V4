@@ -35,10 +35,14 @@ class ModifyMyHomeroomService(
         val userId = memberUtil.getCurrentUserId()
 
         if ((grade == null) != (classNumber == null)) throw GsmcException(ErrorCode.INVALID_HOMEROOM)
-        if (grade != null && classNumber != null) {
-            if (grade !in GRADE_RANGE) throw GsmcException(ErrorCode.INVALID_GRADE)
-            if (classNumber !in CLASS_NUMBER_RANGE) throw GsmcException(ErrorCode.INVALID_CLASS_NUMBER)
+        if (grade != null && grade !in GRADE_RANGE) throw GsmcException(ErrorCode.INVALID_GRADE)
+        if (classNumber != null && classNumber !in CLASS_NUMBER_RANGE) {
+            throw GsmcException(ErrorCode.INVALID_CLASS_NUMBER)
+        }
 
+        // 같은 교사의 중복 요청이 동시에 첫 저장을 시도하면 기본 키 충돌이 나므로 교사 단위로 직렬화한다.
+        homeroomPersistencePort.lockByUserId(userId)
+        if (grade != null && classNumber != null) {
             val current = homeroomPersistencePort.findByGradeAndClassNumber(grade, classNumber)
             if (current != null && current.userId != userId) {
                 throw GsmcException(ErrorCode.HOMEROOM_ALREADY_ASSIGNED)
