@@ -90,7 +90,9 @@ services:
     mem_limit: 256m
 
 networks:
-  - monitoring
+  monitoring:
+    external: true
+    name: gsmc-monitoring
 
 volumes:
   prometheus_data:
