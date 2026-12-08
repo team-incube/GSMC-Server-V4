@@ -318,58 +318,37 @@ class DataGsmProjectCachePersistenceAdapterTest :
             }
         }
 
-        Given("DataGSM 이벤트 id 중복 여부를 확인할 때") {
-            Then("처음 보는 이벤트 id는 처리되지 않은 것으로 본다") {
-                every { redisTemplate.hasKey("dg-project:v2:event:evt_1") } returns false
+        Given("DataGSM 이벤트 id를 선점할 때") {
+            val key = "dg-project:v2:event:evt_1"
+            val ttl = TimeUnit.HOURS.toMillis(24)
 
-                adapter.isEventAlreadyProcessed("evt_1") shouldBe false
+            Then("처음 보는 이벤트 id는 SET NX로 선점에 성공한다") {
+                every { valueOperations.setIfAbsent(key, "1", ttl, TimeUnit.MILLISECONDS) } returns true
+
+                adapter.tryMarkEventProcessed("evt_1") shouldBe true
             }
 
-            Then("이미 기록된 이벤트 id는 처리된 것으로 본다") {
-                every { redisTemplate.hasKey("dg-project:v2:event:evt_1") } returns true
+            Then("이미 선점된 이벤트 id는 선점에 실패한다") {
+                every { valueOperations.setIfAbsent(key, "1", ttl, TimeUnit.MILLISECONDS) } returns false
 
-                adapter.isEventAlreadyProcessed("evt_1") shouldBe true
+                adapter.tryMarkEventProcessed("evt_1") shouldBe false
             }
 
-            Then("Redis 조회가 실패하면 처리되지 않은 것으로 간주해 무효화를 막지 않는다") {
-                every { redisTemplate.hasKey("dg-project:v2:event:evt_1") } throws RuntimeException("Redis 장애")
-
-                adapter.isEventAlreadyProcessed("evt_1") shouldBe false
-            }
-
-            Then("이벤트 id를 처리 완료로 기록한다") {
+            Then("Redis 장애 시 무효화를 막지 않도록 선점한 것으로 간주한다") {
                 every {
-                    valueOperations.set(
-                        "dg-project:v2:event:evt_1",
-                        "1",
-                        TimeUnit.HOURS.toMillis(24),
-                        TimeUnit.MILLISECONDS,
-                    )
-                } just runs
-
-                adapter.markEventProcessed("evt_1")
-
-                verify(exactly = 1) {
-                    valueOperations.set(
-                        "dg-project:v2:event:evt_1",
-                        "1",
-                        TimeUnit.HOURS.toMillis(24),
-                        TimeUnit.MILLISECONDS,
-                    )
-                }
-            }
-
-            Then("기록이 실패해도 예외를 외부로 전파하지 않는다") {
-                every {
-                    valueOperations.set(
-                        "dg-project:v2:event:evt_1",
-                        "1",
-                        TimeUnit.HOURS.toMillis(24),
-                        TimeUnit.MILLISECONDS,
-                    )
+                    valueOperations.setIfAbsent(key, "1", ttl, TimeUnit.MILLISECONDS)
                 } throws RuntimeException("Redis 장애")
 
-                adapter.markEventProcessed("evt_1")
+                adapter.tryMarkEventProcessed("evt_1") shouldBe true
+            }
+
+            Then("선점 해제는 키를 삭제하고 실패해도 예외를 전파하지 않는다") {
+                every { redisTemplate.delete(key) } returns true
+                adapter.releaseEventProcessed("evt_1")
+                verify(exactly = 1) { redisTemplate.delete(key) }
+
+                every { redisTemplate.delete(key) } throws RuntimeException("Redis 장애")
+                adapter.releaseEventProcessed("evt_1")
             }
         }
     })

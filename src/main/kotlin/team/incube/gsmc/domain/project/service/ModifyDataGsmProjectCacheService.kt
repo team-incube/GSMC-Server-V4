@@ -9,8 +9,12 @@ class ModifyDataGsmProjectCacheService(
     private val cachePort: DataGsmProjectCachePort,
 ) : ModifyDataGsmProjectCacheUseCase {
     override fun execute(eventId: String) {
-        if (cachePort.isEventAlreadyProcessed(eventId)) return
-        cachePort.invalidateAll()
-        cachePort.markEventProcessed(eventId)
+        if (!cachePort.tryMarkEventProcessed(eventId)) return
+        try {
+            cachePort.invalidateAll()
+        } catch (exception: Exception) {
+            cachePort.releaseEventProcessed(eventId)
+            throw exception
+        }
     }
 }

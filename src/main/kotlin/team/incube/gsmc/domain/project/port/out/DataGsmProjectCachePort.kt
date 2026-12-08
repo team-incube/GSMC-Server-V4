@@ -41,9 +41,9 @@ interface DataGsmProjectCachePort {
     /** 기존 전체 목록 캐시의 남은 TTL 안에서 참여자 인덱스를 구성한다. */
     fun saveParticipantIndex(projects: List<DataGsmProject>)
 
-    /** 이벤트 id가 이미 처리되어 캐시를 무효화했는지 확인한다. 확인할 수 없으면 false를 반환한다. */
-    fun isEventAlreadyProcessed(eventId: String): Boolean
+    /** 이벤트 id를 원자적으로 선점한다. 처음 보는 id면 true, 이미 선점된 id면 false를 반환한다. 확인할 수 없으면 true를 반환한다. */
+    fun tryMarkEventProcessed(eventId: String): Boolean
 
-    /** 이벤트 id를 처리 완료로 기록해 같은 이벤트의 재전송을 멱등하게 무시하게 한다. */
-    fun markEventProcessed(eventId: String)
+    /** 처리에 실패한 이벤트 id의 선점을 해제해 재전송 시 다시 처리할 수 있게 한다. */
+    fun releaseEventProcessed(eventId: String)
 }
