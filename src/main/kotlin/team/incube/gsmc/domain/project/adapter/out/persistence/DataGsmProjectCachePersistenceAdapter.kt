@@ -164,22 +164,21 @@ class DataGsmProjectCachePersistenceAdapter(
         return generation
     }
 
-    override fun isEventAlreadyProcessed(eventId: String): Boolean =
-        runCatching { redisTemplate.hasKey(eventProcessedKey(eventId)) == true }
-            .onFailure { logger().warn("DataGSM 이벤트 중복 여부 확인에 실패했습니다.", it) }
-            .getOrDefault(false)
-
-    override fun markEventProcessed(eventId: String) {
+    override fun tryMarkEventProcessed(eventId: String): Boolean =
         runCatching {
-            redisTemplate.opsForValue().set(
+            redisTemplate.opsForValue().setIfAbsent(
                 eventProcessedKey(eventId),
                 "1",
                 EVENT_PROCESSED_TTL_MILLIS,
                 TimeUnit.MILLISECONDS,
-            )
+            ) != false
         }.onFailure {
-            logger().warn("DataGSM 이벤트 처리 기록에 실패했습니다.", it)
-        }
+            logger().warn("DataGSM 이벤트 처리 선점에 실패하여 중복 여부와 관계없이 무효화합니다.", it)
+        }.getOrDefault(true)
+
+    override fun releaseEventProcessed(eventId: String) {
+        runCatching { redisTemplate.delete(eventProcessedKey(eventId)) }
+            .onFailure { logger().warn("DataGSM 이벤트 처리 선점 해제에 실패했습니다.", it) }
     }
 
     private fun eventProcessedKey(eventId: String): String = "$EVENT_PROCESSED_PREFIX:$eventId"
