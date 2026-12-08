@@ -14,6 +14,7 @@ import team.incube.gsmc.domain.file.adapter.out.persistence.entity.QFileJpaEntit
 import team.incube.gsmc.domain.file.adapter.out.persistence.entity.toDomain
 import team.incube.gsmc.domain.file.adapter.out.persistence.repository.FileJpaRepository
 import team.incube.gsmc.domain.project.adapter.out.persistence.entity.ProjectJpaEntity
+import team.incube.gsmc.domain.score.MemberPendingScore
 import team.incube.gsmc.domain.score.Score
 import team.incube.gsmc.domain.score.ScoreCalculationRow
 import team.incube.gsmc.domain.score.ScoreStatus
@@ -67,6 +68,23 @@ class ScorePersistenceAdapter(
     private val fileJpaRepository: FileJpaRepository,
     private val entityManager: EntityManager,
 ) : ScorePersistencePort {
+    override fun findPendingSummariesByUserIdIn(userIds: List<Long>): List<MemberPendingScore> {
+        if (userIds.isEmpty()) return emptyList()
+        return queryFactory
+            .select(scoreJpaEntity.user.userId, scoreJpaEntity.count(), scoreJpaEntity.updatedAt.max())
+            .from(scoreJpaEntity)
+            .where(scoreJpaEntity.user.userId.`in`(userIds), scoreJpaEntity.scoreStatus.eq(ScoreStatus.PENDING))
+            .groupBy(scoreJpaEntity.user.userId)
+            .fetch()
+            .map { row ->
+                MemberPendingScore(
+                    memberId = row.get(scoreJpaEntity.user.userId)!!,
+                    pendingCount = row.get(scoreJpaEntity.count())!!.toInt(),
+                    latestRequestedAt = row.get(scoreJpaEntity.updatedAt.max()),
+                )
+            }
+    }
+
     override fun findStatusesByUserIdAndDgProjectIds(
         userId: Long,
         dgProjectIds: List<Long>,
