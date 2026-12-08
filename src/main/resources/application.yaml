@@ -154,7 +154,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,prometheus
   endpoint:
     health:
       show-details: never
@@ -166,3 +166,6 @@ management:
           include: livenessState
         readiness:
           include: readinessState,db,redis
+  metrics:
+    tags:
+      application: ${spring.application.name}
