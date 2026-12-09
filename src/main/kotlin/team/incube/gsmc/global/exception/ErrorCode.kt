@@ -55,6 +55,7 @@ enum class ErrorCode(
     EVIDENCE_NOT_FOUND(HttpStatus.NOT_FOUND, "증빙자료를 찾을 수 없습니다.", "NOT_FOUND"),
     INVALID_EVIDENCE_INPUT(HttpStatus.BAD_REQUEST, "증빙자료 입력값이 올바르지 않습니다.", "BAD_REQUEST"),
     EVIDENCE_ALREADY_CONNECTED(HttpStatus.CONFLICT, "Score에 이미 증빙자료가 연결되어 있습니다.", "CONFLICT"),
+    INVALID_DOCUMENT_TYPE(HttpStatus.BAD_REQUEST, "서류 종류는 50자 이하여야 합니다.", "BAD_REQUEST"),
     FILE_ALREADY_LINKED(HttpStatus.CONFLICT, "이미 다른 자료에 연결된 파일입니다.", "CONFLICT"),
     ACTIVITY_DATE_REQUIRED(HttpStatus.BAD_REQUEST, "당해연도 항목은 활동일을 입력해야 합니다.", "BAD_REQUEST"),
     ACTIVITY_DATE_OUT_OF_PERIOD(HttpStatus.BAD_REQUEST, "활동일이 학년별 인정 기간에 포함되지 않습니다.", "BAD_REQUEST"),

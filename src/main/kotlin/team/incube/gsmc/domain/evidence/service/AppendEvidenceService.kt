@@ -53,6 +53,7 @@ class AppendEvidenceService(
             )
         evidenceServiceSupport.syncFiles(evidence.evidenceId, emptyList(), uniqueFileIds)
         scorePersistencePort.save(score.copy(evidence = evidence))
+        evidenceServiceSupport.refreshDisplayNames(evidence.evidenceId)
         return evidenceServiceSupport.withFiles(evidence)
     }
 }

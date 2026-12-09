@@ -55,6 +55,8 @@ class ModifyMyScoreServiceTest :
 
         beforeEach {
             clearAllMocks()
+            every { filePersistencePort.refreshDisplayNamesByScoreId(any()) } just runs
+            every { filePersistencePort.refreshDisplayNamesByEvidenceId(any()) } just runs
             every { memberUtil.getCurrentUserId() } returns 1L
             every { scoreTotalCacheInvalidationPort.invalidate(any()) } just runs
         }
@@ -359,6 +361,7 @@ class ModifyMyScoreServiceTest :
 
                     verify(exactly = 1) { filePersistencePort.unlinkFromScore(15L) }
                     verify(exactly = 1) { filePersistencePort.linkToScore(20L, scoreId) }
+                    verify(exactly = 1) { filePersistencePort.refreshDisplayNamesByScoreId(scoreId) }
                     verify(exactly = 0) { filePersistencePort.deleteById(any()) }
                     verify(exactly = 1) { scoreTotalCacheInvalidationPort.invalidate(userId) }
                     savedSlot.captured.activityName shouldBe "기존 활동명"

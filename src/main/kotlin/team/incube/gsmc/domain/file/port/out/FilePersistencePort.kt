@@ -118,4 +118,20 @@ interface FilePersistencePort {
     fun isLinkedToProject(fileId: Long): Boolean
 
     fun isLinkedToProjectDraft(fileId: Long): Boolean
+
+    /**
+     * 점수에 연결된 파일(점수에 직접 첨부한 파일과 점수의 증빙자료 파일)의 표시용 파일명을 다시 만든다.
+     * 점수를 제출하거나 파일·증빙 연결을 바꾼 뒤 호출한다. 점수가 없으면 아무것도 하지 않는다.
+     *
+     * @param scoreId 점수 식별자
+     */
+    fun refreshDisplayNamesByScoreId(scoreId: Long)
+
+    /**
+     * 증빙자료가 연결된 점수 기준으로 [refreshDisplayNamesByScoreId]를 수행한다. 점수에 연결되지 않은
+     * 증빙자료(임시저장 등)면 아무것도 하지 않는다.
+     *
+     * @param evidenceId 증빙자료 식별자
+     */
+    fun refreshDisplayNamesByEvidenceId(evidenceId: Long)
 }

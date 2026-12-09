@@ -94,6 +94,7 @@ class AppendMyScoreWithFileService(
         if (oldFile?.fileId != fileId) {
             filePersistencePort.linkToScore(fileId, saved.scoreId)
         }
+        filePersistencePort.refreshDisplayNamesByScoreId(saved.scoreId)
         scoreTotalCacheInvalidationPort.invalidate(userId)
 
         return saved.copy(file = file)

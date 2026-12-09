@@ -18,6 +18,8 @@ fun FileJpaEntity.toDomain(): File =
         fileStoredName = fileStoredName,
         scoreId = score?.scoreId,
         evidenceId = evidence?.evidenceId,
+        documentType = documentType,
+        fileDisplayName = fileDisplayName,
     )
 
 /**
@@ -39,4 +41,6 @@ fun File.toEntity(user: UserJpaEntity): FileJpaEntity =
         fileKey = fileKey,
         fileOriginalName = fileOriginalName,
         fileStoredName = fileStoredName,
+        documentType = documentType,
+        fileDisplayName = fileDisplayName,
     )

@@ -177,6 +177,7 @@ class SubmitProjectParticipationService(
                     activityPeriodPolicyVersion = policyVersion,
                 ),
             )
+        filePersistencePort.refreshDisplayNamesByScoreId(saved.scoreId)
         scoreTotalCacheInvalidationPort.invalidate(userId)
         return saved
     }
