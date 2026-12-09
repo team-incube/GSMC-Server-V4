@@ -30,6 +30,7 @@ import kotlin.test.assertTrue
 
 @SpringBootTest(
     classes = [HealthCheckTestApplication::class],
+    properties = ["management.server.port=0"],
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
 )
 @TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
@@ -44,7 +45,7 @@ class HealthCheckIntegrationTest(
 
     @Test
     fun `모든 핵심 의존성이 정상이면 readiness는 컴포넌트 상태와 함께 200을 반환한다`() {
-        val response = get("/actuator/health/readiness")
+        val response = get("/readyz")
 
         assertEquals(200, response.statusCode)
         assertTrue(response.body.contains("\"status\":\"UP\""))
@@ -56,7 +57,7 @@ class HealthCheckIntegrationTest(
     fun `DB 장애면 readiness는 503을 반환하고 Redis 상태를 유지한다`() {
         healthScenario.databaseUp = false
 
-        val response = get("/actuator/health/readiness")
+        val response = get("/readyz")
 
         assertEquals(503, response.statusCode)
         assertTrue(response.body.contains("\"db\":{\"status\":\"DOWN\"}"))
@@ -67,7 +68,7 @@ class HealthCheckIntegrationTest(
     fun `Redis 장애면 readiness는 503을 반환하고 DB 상태를 유지한다`() {
         healthScenario.redisUp = false
 
-        val response = get("/actuator/health/readiness")
+        val response = get("/readyz")
 
         assertEquals(503, response.statusCode)
         assertTrue(response.body.contains("\"db\":{\"status\":\"UP\"}"))
@@ -79,7 +80,7 @@ class HealthCheckIntegrationTest(
         healthScenario.databaseUp = false
         healthScenario.redisUp = false
 
-        val response = get("/actuator/health/readiness")
+        val response = get("/readyz")
 
         assertEquals(503, response.statusCode)
         assertTrue(response.body.contains("\"db\":{\"status\":\"DOWN\"}"))
@@ -89,10 +90,10 @@ class HealthCheckIntegrationTest(
     @Test
     fun `핵심 의존성이 복구되면 readiness는 다시 200을 반환한다`() {
         healthScenario.redisUp = false
-        assertEquals(503, get("/actuator/health/readiness").statusCode)
+        assertEquals(503, get("/readyz").statusCode)
 
         healthScenario.redisUp = true
-        assertEquals(200, get("/actuator/health/readiness").statusCode)
+        assertEquals(200, get("/readyz").statusCode)
     }
 
     @Test
@@ -100,7 +101,7 @@ class HealthCheckIntegrationTest(
         healthScenario.databaseUp = false
         healthScenario.redisUp = false
 
-        val response = get("/actuator/health/liveness")
+        val response = get("/livez")
 
         assertEquals(200, response.statusCode)
         assertTrue(response.body.contains("\"status\":\"UP\""))
@@ -112,7 +113,7 @@ class HealthCheckIntegrationTest(
     fun `공개 readiness 응답은 indicator 상세 정보를 노출하지 않는다`() {
         healthScenario.databaseUp = false
 
-        val response = get("/actuator/health/readiness")
+        val response = get("/readyz")
         val body = response.body
 
         assertFalse(body.contains(HealthScenario.SENSITIVE_DETAIL))
@@ -122,7 +123,7 @@ class HealthCheckIntegrationTest(
     @Test
     fun `readiness를 50회 반복 호출해도 모든 요청이 정상 처리된다`() {
         repeat(50) {
-            assertEquals(200, get("/actuator/health/readiness").statusCode)
+            assertEquals(200, get("/readyz").statusCode)
         }
 
         assertEquals(50, healthScenario.databaseCalls.get())

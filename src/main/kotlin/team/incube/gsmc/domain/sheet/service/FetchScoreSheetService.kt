@@ -1,6 +1,7 @@
 package team.incube.gsmc.domain.sheet.service
 
 import team.incube.gsmc.domain.score.ScoreAggregator
+import team.incube.gsmc.domain.sheet.SHEET_CATEGORY_TYPES
 import team.incube.gsmc.domain.sheet.ScoreSheetRow
 import team.incube.gsmc.domain.sheet.SheetStudent
 import team.incube.gsmc.domain.sheet.port.`in`.FetchClassScoreSheetUseCase
@@ -68,14 +69,23 @@ class FetchScoreSheetService(
             sheetScorePersistencePort.findApprovedScoresByUserIds(eligibleStudents.map { it.userId })
         val rows =
             eligibleStudents.map { student ->
+                val scores = totalScoreByUserId[student.userId].orEmpty()
                 ScoreSheetRow(
                     grade = student.grade,
                     classNumber = student.classNumber,
                     number = student.number,
                     name = student.name,
+                    categoryScores =
+                        SHEET_CATEGORY_TYPES.associateWith { categoryType ->
+                            if (ScoreAggregator.isExcluded(categoryType, student.grade)) {
+                                null
+                            } else {
+                                ScoreAggregator.categoryScoreOf(scores, categoryType, true, student.grade)
+                            }
+                        },
                     totalScore =
                         ScoreAggregator.totalScoreOf(
-                            totalScoreByUserId[student.userId].orEmpty(),
+                            scores,
                             includeApprovedOnly = true,
                             userGrade = student.grade,
                         ),

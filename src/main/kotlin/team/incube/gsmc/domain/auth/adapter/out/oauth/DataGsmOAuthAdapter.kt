@@ -10,6 +10,7 @@ import team.incube.gsmc.global.exception.GsmcException
 import team.incube.gsmc.global.exception.orThrow
 import team.themoment.datagsm.sdk.oauth.DataGsmOAuthClient
 import team.themoment.datagsm.sdk.oauth.model.AccountObjectType
+import java.net.URI
 
 private const val DEFAULT_OAUTH_TOKEN_EXPIRY_SECONDS = 3600L
 
@@ -23,6 +24,7 @@ private const val DEFAULT_OAUTH_TOKEN_EXPIRY_SECONDS = 3600L
 @Adapter(direction = PortDirection.OUTBOUND)
 class DataGsmOAuthAdapter(
     private val client: DataGsmOAuthClient,
+    private val oAuthProperties: OAuthProperties,
 ) : OAuthPort {
     /**
      * PKCE를 포함한 OAuth 인가 URL을 생성한다.
@@ -96,5 +98,11 @@ class DataGsmOAuthAdapter(
             classNum = student?.classNum,
             number = student?.number,
         )
+    }
+
+    override fun isAdminRedirectUri(redirectUri: String): Boolean {
+        val uri = runCatching { URI(redirectUri) }.getOrNull() ?: return false
+        val origin = if (uri.port == -1) "${uri.scheme}://${uri.host}" else "${uri.scheme}://${uri.host}:${uri.port}"
+        return oAuthProperties.adminOrigins.any { it.trimEnd('/').equals(origin, ignoreCase = true) }
     }
 }

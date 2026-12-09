@@ -53,6 +53,8 @@ class AppendMyScoreWithFileServiceTest :
 
         beforeEach {
             clearAllMocks()
+            every { filePersistencePort.refreshDisplayNamesByScoreId(any()) } just runs
+            every { filePersistencePort.refreshDisplayNamesByEvidenceId(any()) } just runs
             every { scoreTotalCacheInvalidationPort.invalidate(any()) } just runs
         }
 
@@ -131,6 +133,7 @@ class AppendMyScoreWithFileServiceTest :
                     result.activityName shouldBe null
                     result.scoreStatus shouldBe ScoreStatus.PENDING
                     verify(exactly = 1) { filePersistencePort.linkToScore(10L, 100L) }
+                    verify(exactly = 1) { filePersistencePort.refreshDisplayNamesByScoreId(100L) }
                 }
             }
         }

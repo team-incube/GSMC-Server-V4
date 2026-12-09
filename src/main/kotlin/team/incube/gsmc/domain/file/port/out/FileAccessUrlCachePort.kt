@@ -28,4 +28,29 @@ interface FileAccessUrlCachePort {
         fileKey: String,
         url: String,
     )
+
+    /**
+     * 캐싱된 내려받기용 presigned URL을 조회한다. 파일 이름이 바뀌면 다른 항목으로 취급한다.
+     *
+     * @param fileKey 스토리지 객체 key
+     * @param fileName 저장될 파일 이름
+     * @return 캐싱된 presigned URL, 캐시가 없거나 조회에 실패하면 null
+     */
+    fun findAttachment(
+        fileKey: String,
+        fileName: String,
+    ): String?
+
+    /**
+     * 내려받기용 presigned URL을 캐싱한다.
+     *
+     * @param fileKey 스토리지 객체 key
+     * @param fileName 저장될 파일 이름
+     * @param url 캐싱할 presigned URL
+     */
+    fun saveAttachment(
+        fileKey: String,
+        fileName: String,
+        url: String,
+    )
 }

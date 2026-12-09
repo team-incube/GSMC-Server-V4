@@ -7,7 +7,6 @@ mutation CreateEvidence($input: CreateEvidenceInput!) {
     files {
       fileId
       originalName
-      fileUrl
     }
   }
 }

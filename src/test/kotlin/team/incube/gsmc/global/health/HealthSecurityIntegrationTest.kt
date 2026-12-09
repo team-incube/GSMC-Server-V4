@@ -11,6 +11,7 @@ import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
 import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration
 import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.web.server.LocalManagementPort
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -38,22 +39,37 @@ import kotlin.test.assertEquals
     properties = [
         "cors.allowed-origins=http://localhost",
         "management.endpoint.health.group.readiness.include=readinessState",
+        "management.server.port=0",
     ],
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
 )
 @TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
 class HealthSecurityIntegrationTest(
     @LocalServerPort private val port: Int,
+    @LocalManagementPort private val managementPort: Int,
 ) {
     @Test
-    fun `probe 두 경로만 인증 없이 접근할 수 있다`() {
-        assertEquals(200, get("/actuator/health/liveness"))
-        assertEquals(200, get("/actuator/health/readiness"))
-        assertEquals(401, get("/actuator/health"))
-        assertEquals(401, get("/private"))
+    fun `메인 포트에서는 probe 두 경로만 인증 없이 접근할 수 있다`() {
+        assertEquals(200, get(port, "/livez"))
+        assertEquals(200, get(port, "/readyz"))
+        assertEquals(401, get(port, "/actuator/health"))
+        assertEquals(401, get(port, "/private"))
     }
 
-    private fun get(path: String): Int {
+    @Test
+    fun `메인 포트에서는 prometheus 메트릭에 접근할 수 없다`() {
+        assertEquals(401, get(port, "/actuator/prometheus"))
+    }
+
+    @Test
+    fun `관리 포트에서는 prometheus 메트릭을 인증 없이 수집할 수 있다`() {
+        assertEquals(200, get(managementPort, "/actuator/prometheus"))
+    }
+
+    private fun get(
+        port: Int,
+        path: String,
+    ): Int {
         val request = HttpRequest.newBuilder(URI.create("http://localhost:$port$path")).GET().build()
         return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.discarding()).statusCode()
     }
@@ -77,12 +93,6 @@ class HealthSecurityTestApplication
 
 @RestController
 class HealthSecurityTestController {
-    @GetMapping("/actuator/health/liveness")
-    fun liveness() = mapOf("status" to "UP")
-
-    @GetMapping("/actuator/health/readiness")
-    fun readiness() = mapOf("status" to "UP")
-
     @GetMapping("/actuator/health")
     fun health() = mapOf("status" to "UP")
 

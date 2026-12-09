@@ -1,8 +1,10 @@
 package team.incube.gsmc.domain.file.adapter.out.persistence
 
 import jakarta.persistence.EntityManager
+import team.incube.gsmc.domain.category.CategoryType
 import team.incube.gsmc.domain.evidence.adapter.out.persistence.entity.EvidenceJpaEntity
 import team.incube.gsmc.domain.file.File
+import team.incube.gsmc.domain.file.FileDisplayName
 import team.incube.gsmc.domain.file.adapter.out.persistence.entity.FileJpaEntity
 import team.incube.gsmc.domain.file.adapter.out.persistence.entity.toDomain
 import team.incube.gsmc.domain.file.adapter.out.persistence.entity.toEntity
@@ -112,6 +114,52 @@ class FilePersistenceAdapter(
             .resultList
             .isNotEmpty()
 
+    /**
+     * 점수의 카테고리·학생 학적과 연결된 파일을 조회해 [FileDisplayName]으로 이름을 만들고 파일별로 갱신한다.
+     * JLPT·JPT는 TOEIC과 카테고리 행을 공유하므로 신청 당시 시험 종류를 카테고리 이름으로 쓴다.
+     */
+    override fun refreshDisplayNamesByScoreId(scoreId: Long) {
+        val source =
+            entityManager
+                .createQuery(
+                    "select c.categoryKoreanName, s.submittedCategoryType, u.userGrade, u.userClassNumber, " +
+                        "u.userNumber, e.evidenceId " +
+                        "from ScoreJpaEntity s join s.category c join s.user u left join s.evidence e " +
+                        "where s.scoreId = :scoreId",
+                    Array<Any?>::class.java,
+                ).setParameter("scoreId", scoreId)
+                .resultList
+                .firstOrNull() ?: return
+        val categoryLabel = (source[1] as CategoryType?)?.name ?: source[0] as String
+        val evidenceId = source[5] as Long?
+
+        val files =
+            fileJpaRepository.findAllByScoreScoreId(scoreId) +
+                (evidenceId?.let { fileJpaRepository.findAllByEvidenceEvidenceId(it) } ?: emptyList())
+        files.forEach { file ->
+            val displayName =
+                FileDisplayName.of(
+                    categoryLabel = categoryLabel,
+                    documentType = file.documentType,
+                    grade = source[2] as Int?,
+                    classNumber = source[3] as Int?,
+                    number = source[4] as Int?,
+                    originalName = file.fileOriginalName,
+                )
+            if (displayName != file.fileDisplayName) fileJpaRepository.updateDisplayName(file.fileId, displayName)
+        }
+    }
+
+    override fun refreshDisplayNamesByEvidenceId(evidenceId: Long) {
+        entityManager
+            .createQuery(
+                "select s.scoreId from ScoreJpaEntity s where s.evidence.evidenceId = :evidenceId",
+                Long::class.javaObjectType,
+            ).setParameter("evidenceId", evidenceId)
+            .resultList
+            .forEach { refreshDisplayNamesByScoreId(it) }
+    }
+
     private fun throwLinkFailure(fileId: Long): Nothing {
         val errorCode =
             if (fileJpaRepository.existsById(fileId)) {
@@ -134,5 +182,7 @@ class FilePersistenceAdapter(
             fileKey = fileKey,
             fileOriginalName = fileOriginalName,
             fileStoredName = fileStoredName,
+            documentType = documentType,
+            fileDisplayName = fileDisplayName,
         )
 }

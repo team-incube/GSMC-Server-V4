@@ -1,5 +1,6 @@
 package team.incube.gsmc.domain.file.service
 
+import team.incube.gsmc.domain.file.DocumentTypeOptions
 import team.incube.gsmc.domain.file.File
 import team.incube.gsmc.domain.file.MAX_FILE_SIZE_BYTES
 import team.incube.gsmc.domain.file.port.`in`.ConfirmFileUploadUseCase
@@ -34,7 +35,12 @@ class ConfirmFileUploadService(
     override fun execute(
         fileKey: String,
         originalFileName: String,
+        documentType: String?,
     ): File {
+        val normalizedDocumentType = documentType?.trim()?.takeIf { it.isNotEmpty() }
+        if (normalizedDocumentType != null && normalizedDocumentType.length > DocumentTypeOptions.MAX_LENGTH) {
+            throw GsmcException(ErrorCode.INVALID_DOCUMENT_TYPE)
+        }
         val userId = memberUtil.getCurrentUserId()
         // 확정 여부 정보가 노출되지 않도록 소유권 검사를 중복 검사보다 먼저 수행한다.
         if (!fileKey.startsWith("file/$userId/")) throw GsmcException(ErrorCode.FORBIDDEN)
@@ -51,6 +57,7 @@ class ConfirmFileUploadService(
                 fileKey = fileKey,
                 fileOriginalName = originalFileName,
                 fileStoredName = fileKey.substringAfterLast('/'),
+                documentType = normalizedDocumentType,
             )
 
         return filePersistencePort.save(file)

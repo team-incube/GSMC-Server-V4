@@ -75,7 +75,7 @@ jobs:
             # backend가 DB·Redis까지 준비될 때까지 최대 150초 기다린다.
             wait_until_ready() {
               for _ in $(seq 1 30); do
-                if curl -fsS http://localhost:8080/actuator/health/readiness > /dev/null 2>&1; then
+                if curl -fsS http://localhost:8080/readyz > /dev/null 2>&1; then
                   return 0
                 fi
                 sleep 5

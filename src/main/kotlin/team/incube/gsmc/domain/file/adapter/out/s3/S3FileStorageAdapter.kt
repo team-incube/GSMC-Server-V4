@@ -55,12 +55,23 @@ class S3FileStorageAdapter(
         )
     }
 
-    override fun createPresignedDownloadUrl(key: String): String {
+    override fun createPresignedDownloadUrl(key: String): String = presignGet(key, contentDisposition = null)
+
+    override fun createPresignedAttachmentUrl(
+        key: String,
+        fileName: String,
+    ): String = presignGet(key, AttachmentContentDisposition.of(fileName))
+
+    private fun presignGet(
+        key: String,
+        contentDisposition: String?,
+    ): String {
         val getObjectRequest =
             GetObjectRequest
                 .builder()
                 .bucket(s3Properties.bucket)
                 .key(key)
+                .apply { contentDisposition?.let { responseContentDisposition(it) } }
                 .build()
         val presignRequest =
             GetObjectPresignRequest

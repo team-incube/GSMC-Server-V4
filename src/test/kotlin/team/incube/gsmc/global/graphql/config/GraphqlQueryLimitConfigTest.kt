@@ -124,7 +124,7 @@ class GraphqlQueryLimitConfigTest :
     companion object {
         private const val SCORE_DETAIL =
             "myScoresByCategory { categoryType recognizedScore scores { scoreId scoreStatus scoreValue updatedAt " +
-                "category { categoryType categoryKoreanName } evidence { title content files { fileId uri fileUrl } } } }"
+                "category { categoryType categoryKoreanName } evidence { title content files { fileId uri } } } }"
 
         private const val STUDENT_HOME = """
             query StudentHome {
@@ -137,8 +137,8 @@ class GraphqlQueryLimitConfigTest :
                 scores {
                   scoreId scoreStatus scoreValue activityName rejectionReason dgProjectId updatedAt
                   category { categoryId categoryType categoryKoreanName categoryMaximumValue isAccumulated evidenceType }
-                  evidence { evidenceId title content createdAt updatedAt files { fileId originalName uri fileUrl } }
-                  file { fileId originalName uri fileUrl }
+                  evidence { evidenceId title content createdAt updatedAt files { fileId originalName uri } }
+                  file { fileId originalName uri }
                 }
               }
               myAlerts { alertId scoreId alertType content isRead createdAt }
@@ -154,7 +154,7 @@ class GraphqlQueryLimitConfigTest :
               rejected: scoresByCategory(memberId: ${'$'}memberId, status: REJECTED) { ...G }
             }
             fragment M on MemberPayload { id name email grade classNumber number role }
-            fragment F on File { fileId originalName uri fileUrl }
+            fragment F on File { fileId originalName uri }
             fragment G on ScoreCategoryGroup {
               categoryType categoryKoreanName categoryEnglishName recognizedScore
               scores {

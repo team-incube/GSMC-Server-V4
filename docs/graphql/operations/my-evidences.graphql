@@ -8,7 +8,6 @@ query MyEvidences {
     files {
       fileId
       originalName
-      fileUrl
     }
   }
 }

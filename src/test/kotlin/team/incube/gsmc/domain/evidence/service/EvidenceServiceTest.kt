@@ -57,7 +57,11 @@ class EvidenceServiceTest :
         val draftAppendService = AppendEvidenceDraftService(evidencePersistencePort, support, memberUtil)
         val draftRemoveService = RemoveEvidenceDraftService(evidencePersistencePort, filePersistencePort, memberUtil)
 
-        beforeEach { clearAllMocks() }
+        beforeEach {
+            clearAllMocks()
+            every { filePersistencePort.refreshDisplayNamesByScoreId(any()) } just runs
+            every { filePersistencePort.refreshDisplayNamesByEvidenceId(any()) } just runs
+        }
 
         fun evidence(
             id: Long,
@@ -238,6 +242,7 @@ class EvidenceServiceTest :
 
                     verify(exactly = 1) { filePersistencePort.unlinkFromEvidence(20L) }
                     verify(exactly = 1) { filePersistencePort.linkToEvidence(21L, 5L) }
+                    verify(exactly = 1) { filePersistencePort.refreshDisplayNamesByEvidenceId(5L) }
                 }
             }
         }

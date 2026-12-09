@@ -1,8 +1,8 @@
 plugins {
-    kotlin("jvm") version "2.4.21"
-    kotlin("plugin.spring") version "2.4.21"
-    kotlin("plugin.jpa") version "2.4.21"
-    kotlin("kapt") version "2.4.21"
+    kotlin("jvm") version "2.5.0"
+    kotlin("plugin.spring") version "2.5.0"
+    kotlin("plugin.jpa") version "2.5.0"
+    kotlin("kapt") version "2.5.0"
     id("org.springframework.boot") version "4.1.2"
     id("io.spring.dependency-management") version "1.1.7"
     id("org.jlleitschuh.gradle.ktlint") version "14.2.0"
@@ -39,6 +39,7 @@ dependencies {
     implementation(Libs.SPRING_BOOT_SECURITY)
     implementation(Libs.SPRING_BOOT_WEB)
     implementation(Libs.SPRING_BOOT_ACTUATOR)
+    implementation(Libs.MICROMETER_PROMETHEUS)
     implementation(Libs.JACKSON_KOTLIN)
     implementation(Libs.KOTLIN_REFLECT)
     implementation(Libs.QUERYDSL_JPA)
@@ -61,6 +62,10 @@ dependencies {
     testImplementation(Libs.MOCKK)
     testImplementation(Libs.KOTEST_RUNNER)
     testImplementation(Libs.KOTEST_ASSERTIONS)
+    testImplementation(Libs.SPRING_BOOT_DATA_JPA_TEST)
+    testImplementation(Libs.SPRING_BOOT_TESTCONTAINERS)
+    testImplementation(Libs.TESTCONTAINERS_MYSQL)
+    testImplementation(Libs.TESTCONTAINERS_JUNIT)
     testCompileOnly(Libs.LOMBOK)
     kaptTest(Libs.LOMBOK)
 

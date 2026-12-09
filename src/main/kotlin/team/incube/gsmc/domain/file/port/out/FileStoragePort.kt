@@ -40,6 +40,19 @@ interface FileStoragePort {
     fun createPresignedDownloadUrl(key: String): String
 
     /**
+     * 내려받기용 presigned URL을 발급한다. 응답에 `Content-Disposition: attachment`와 [fileName]을 지정해
+     * 브라우저가 이 이름으로 저장하게 한다. [DOWNLOAD_URL_TTL] 동안 유효하다.
+     *
+     * @param key 내려받을 객체의 key
+     * @param fileName 저장될 파일 이름
+     * @return presigned URL
+     */
+    fun createPresignedAttachmentUrl(
+        key: String,
+        fileName: String,
+    ): String
+
+    /**
      * 객체의 크기를 조회한다.
      *
      * @param key 조회할 객체의 key

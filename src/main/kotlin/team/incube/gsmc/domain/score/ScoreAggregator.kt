@@ -49,19 +49,48 @@ object ScoreAggregator {
             }
     }
 
+    /** [categoryType]이 [userGrade] 학생의 총점·카테고리 집계에서 제외되는 유형인지 반환한다. */
+    fun isExcluded(
+        categoryType: CategoryType,
+        userGrade: Int?,
+    ): Boolean = categoryType in excludedCategoryTypesFor(userGrade)
+
+    private fun countedScores(
+        allScores: List<ScoreCalculationSource>,
+        includeApprovedOnly: Boolean,
+    ): List<ScoreCalculationSource> =
+        if (includeApprovedOnly) {
+            allScores.filter { it.scoreStatus == ScoreStatus.APPROVED }
+        } else {
+            allScores.filter { it.scoreStatus != ScoreStatus.REJECTED }
+        }
+
+    /**
+     * 한 카테고리 유형의 인정 점수를 계산한다. 계산 기준은 [categoryGroups]의 `recognizedScore`와 같다.
+     * [userGrade] 학생에게 제외되는 유형이면 0점이다.
+     */
+    fun categoryScoreOf(
+        allScores: List<ScoreCalculationSource>,
+        categoryType: CategoryType,
+        includeApprovedOnly: Boolean,
+        userGrade: Int?,
+    ): Int {
+        if (isExcluded(categoryType, userGrade)) return 0
+        val grouped = countedScores(allScores, includeApprovedOnly).groupBy { it.category }
+        return grouped.keys
+            .filter { it.categoryType == categoryType }
+            .sumOf { category ->
+                ScoreCalculatorRegistry.resolve(category.categoryType).recognizedScore(grouped, category)
+            }
+    }
+
     fun totalScoreOf(
         allScores: List<ScoreCalculationSource>,
         includeApprovedOnly: Boolean,
         userGrade: Int?,
     ): Int {
         val excludedCategoryTypes = excludedCategoryTypesFor(userGrade)
-        val target =
-            if (includeApprovedOnly) {
-                allScores.filter { it.scoreStatus == ScoreStatus.APPROVED }
-            } else {
-                allScores.filter { it.scoreStatus != ScoreStatus.REJECTED }
-            }
-        val grouped = target.groupBy { it.category }
+        val grouped = countedScores(allScores, includeApprovedOnly).groupBy { it.category }
 
         return grouped.keys
             .filterNot { it.categoryType in excludedCategoryTypes }

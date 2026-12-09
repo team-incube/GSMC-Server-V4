@@ -97,6 +97,13 @@ class FetchScoreSheetServiceTest :
                     result shouldBe "https://download.example/sheet"
                     rowSlot.captured.map { it.number } shouldBe listOf(1, 2)
                     rowSlot.captured.map { it.totalScore } shouldBe listOf(12, 0)
+                    rowSlot.captured.map { it.categoryScores[CategoryType.ACADEMIC_GRADE] } shouldBe listOf(12, 0)
+                    rowSlot.captured.map { it.categoryScores[CategoryType.CERTIFICATE] } shouldBe listOf(0, 0)
+                    // 2학년은 뉴로우스쿨 집계 제외 → 빈 칸
+                    rowSlot.captured.forEach {
+                        it.categoryScores.containsKey(CategoryType.NEWRROW_SCHOOL) shouldBe true
+                        it.categoryScores[CategoryType.NEWRROW_SCHOOL] shouldBe null
+                    }
                     verify {
                         scorePort.findApprovedScoresByUserIds(listOf(1L, 2L))
                         storage.upload(

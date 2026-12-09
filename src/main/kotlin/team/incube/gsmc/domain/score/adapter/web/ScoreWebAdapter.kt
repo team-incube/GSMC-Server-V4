@@ -5,6 +5,7 @@ import org.springframework.graphql.data.method.annotation.MutationMapping
 import org.springframework.graphql.data.method.annotation.QueryMapping
 import org.springframework.stereotype.Controller
 import team.incube.gsmc.domain.category.CategoryType
+import team.incube.gsmc.domain.score.MemberPendingScore
 import team.incube.gsmc.domain.score.MemberTotalScore
 import team.incube.gsmc.domain.score.Percentile
 import team.incube.gsmc.domain.score.Score
@@ -15,12 +16,14 @@ import team.incube.gsmc.domain.score.port.`in`.AppendMyScoreOnlyUseCase
 import team.incube.gsmc.domain.score.port.`in`.AppendMyScoreWithFileUseCase
 import team.incube.gsmc.domain.score.port.`in`.AppendMyScoreWithValueUseCase
 import team.incube.gsmc.domain.score.port.`in`.ApproveScoreUseCase
+import team.incube.gsmc.domain.score.port.`in`.FetchMemberPendingScoresUseCase
 import team.incube.gsmc.domain.score.port.`in`.FetchMyPercentInClassUseCase
 import team.incube.gsmc.domain.score.port.`in`.FetchMyPercentInGradeUseCase
 import team.incube.gsmc.domain.score.port.`in`.FetchMyScoresByCategoryUseCase
 import team.incube.gsmc.domain.score.port.`in`.FetchMyScoresUseCase
 import team.incube.gsmc.domain.score.port.`in`.FetchMyTotalScoreUseCase
 import team.incube.gsmc.domain.score.port.`in`.FetchPendingScoresUseCase
+import team.incube.gsmc.domain.score.port.`in`.FetchRejectedScoreCasesUseCase
 import team.incube.gsmc.domain.score.port.`in`.FetchScoreUseCase
 import team.incube.gsmc.domain.score.port.`in`.FetchScoresByCategoryUseCase
 import team.incube.gsmc.domain.score.port.`in`.FetchScoresByDgProjectIdUseCase
@@ -44,10 +47,12 @@ class ScoreWebAdapter(
     private val fetchMyTotalScoreUseCase: FetchMyTotalScoreUseCase,
     private val fetchTotalScoreUseCase: FetchTotalScoreUseCase,
     private val fetchTotalScoresUseCase: FetchTotalScoresUseCase,
+    private val fetchMemberPendingScoresUseCase: FetchMemberPendingScoresUseCase,
     private val fetchMyPercentInClassUseCase: FetchMyPercentInClassUseCase,
     private val fetchMyPercentInGradeUseCase: FetchMyPercentInGradeUseCase,
     private val fetchScoresByDgProjectIdUseCase: FetchScoresByDgProjectIdUseCase,
     private val fetchPendingScoresUseCase: FetchPendingScoresUseCase,
+    private val fetchRejectedScoreCasesUseCase: FetchRejectedScoreCasesUseCase,
     private val appendMyScoreWithFileUseCase: AppendMyScoreWithFileUseCase,
     private val appendMyScoreWithValueUseCase: AppendMyScoreWithValueUseCase,
     private val appendMyScoreOnlyUseCase: AppendMyScoreOnlyUseCase,
@@ -85,6 +90,11 @@ class ScoreWebAdapter(
     ): PendingScorePagePayload = fetchPendingScoresUseCase.execute(input.toQuery()).toPayload()
 
     @QueryMapping
+    fun rejectedScoreCases(
+        @Argument input: SearchRejectedScoreCaseInput,
+    ): RejectedScoreCasePagePayload = fetchRejectedScoreCasesUseCase.execute(input.toQuery()).toPayload()
+
+    @QueryMapping
     fun myTotalScore(
         @Argument includeApprovedOnly: Boolean?,
     ): TotalScore = fetchMyTotalScoreUseCase.execute(includeApprovedOnly ?: true)
@@ -100,6 +110,11 @@ class ScoreWebAdapter(
         @Argument memberIds: List<Long>,
         @Argument includeApprovedOnly: Boolean?,
     ): List<MemberTotalScore> = fetchTotalScoresUseCase.execute(memberIds, includeApprovedOnly ?: true)
+
+    @QueryMapping
+    fun memberPendingScores(
+        @Argument memberIds: List<Long>,
+    ): List<MemberPendingScore> = fetchMemberPendingScoresUseCase.execute(memberIds)
 
     @QueryMapping
     fun myPercentInClass(

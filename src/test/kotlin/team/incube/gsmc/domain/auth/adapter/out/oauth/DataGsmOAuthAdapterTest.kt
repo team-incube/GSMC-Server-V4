@@ -19,7 +19,7 @@ import team.themoment.datagsm.sdk.oauth.model.UserInfo
 class DataGsmOAuthAdapterTest :
     BehaviorSpec({
         val client = mockk<DataGsmOAuthClient>()
-        val adapter = DataGsmOAuthAdapter(client)
+        val adapter = DataGsmOAuthAdapter(client, OAuthProperties("id", "secret", listOf("https://admin.example.com/")))
 
         beforeEach { clearAllMocks() }
 
@@ -137,6 +137,18 @@ class DataGsmOAuthAdapterTest :
                         adapter.getUserInfo("bad-token")
                     }.errorCode shouldBe ErrorCode.OAUTH_USER_INFO_FETCH_FAILED
                 }
+            }
+        }
+
+        Given("isAdminRedirectUri") {
+            Then("교사용 origin이면 경로·끝 슬래시와 무관하게 true, 그 외는 false") {
+                adapter.isAdminRedirectUri("https://admin.example.com/callback") shouldBe true
+                adapter.isAdminRedirectUri("https://ADMIN.example.com/callback") shouldBe true
+                adapter.isAdminRedirectUri("https://client.example.com/callback") shouldBe false
+                adapter.isAdminRedirectUri("https://admin.example.com.evil.com/callback") shouldBe false
+                adapter.isAdminRedirectUri("http://admin.example.com/callback") shouldBe false
+                adapter.isAdminRedirectUri("https://admin.example.com:8443/callback") shouldBe false
+                adapter.isAdminRedirectUri("not a uri") shouldBe false
             }
         }
     })
