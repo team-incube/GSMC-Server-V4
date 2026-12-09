@@ -92,7 +92,8 @@ class FilePersistenceAdapterDisplayNameIntegrationTest {
 
     private fun insertEvidence(userId: Long): Long {
         jdbc.update(
-            "INSERT INTO evidence_tb (user_id, evidence_title, evidence_content, is_draft, evidence_created_at, evidence_updated_at) " +
+            "INSERT INTO evidence_tb " +
+                "(user_id, evidence_title, evidence_content, is_draft, evidence_created_at, evidence_updated_at) " +
                 "VALUES (?, '제목', '내용', FALSE, NOW(), NOW())",
             userId,
         )
@@ -106,7 +107,8 @@ class FilePersistenceAdapterDisplayNameIntegrationTest {
         submittedCategoryType: String?,
     ): Long {
         jdbc.update(
-            "INSERT INTO score_tb (user_id, category_id, evidence_id, score_status, submitted_category_type, created_at, updated_at) " +
+            "INSERT INTO score_tb " +
+                "(user_id, category_id, evidence_id, score_status, submitted_category_type, created_at, updated_at) " +
                 "SELECT ?, category_id, ?, 'PENDING', ?, NOW(), NOW() FROM category_tb WHERE category_type = ?",
             userId,
             evidenceId,
@@ -124,7 +126,8 @@ class FilePersistenceAdapterDisplayNameIntegrationTest {
         evidenceId: Long?,
     ): Long {
         jdbc.update(
-            "INSERT INTO file_tb (user_id, score_id, evidence_id, file_uri, file_original_name, file_stored_name, document_type) " +
+            "INSERT INTO file_tb " +
+                "(user_id, score_id, evidence_id, file_uri, file_original_name, file_stored_name, document_type) " +
                 "VALUES (?, ?, ?, ?, ?, ?, ?)",
             userId,
             scoreId,
