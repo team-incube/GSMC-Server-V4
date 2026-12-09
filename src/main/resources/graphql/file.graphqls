@@ -22,8 +22,10 @@ input SearchEvidenceDocumentInput {
     grade: Int
     """반(1~4)입니다. 비우면 전체 반을 조회합니다."""
     classNumber: Int
-    """카테고리 유형입니다. 비우면 전체 카테고리를 조회합니다. JLPT·JPT는 신청한 시험 종류로 거릅니다."""
-    categoryType: CategoryType
+    """카테고리 유형입니다. `categoryTypes`와 함께 보내면 합쳐서 거릅니다."""
+    categoryType: CategoryType @deprecated(reason: "categoryTypes를 사용하세요.")
+    """카테고리 유형 목록입니다. 하나라도 해당하면 조회하며, 비우면 전체 카테고리를 조회합니다. JLPT·JPT는 신청한 시험 종류로 거르고 TOEIC에는 포함되지 않으므로, 공인점수 전체는 `[TOEIC, JLPT, JPT]`로 조회합니다."""
+    categoryTypes: [CategoryType!]
     """서류 종류입니다. 입력한 값과 정확히 같은 서류만 조회합니다. 비우면 전체를 조회합니다."""
     documentType: String
     """점수 상태입니다. 비우면 전체 상태를 조회합니다."""
