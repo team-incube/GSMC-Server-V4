@@ -1,0 +1,4 @@
+services:
+  grafana:
+    volumes:
+      - ./grafana/provisioning-local:/etc/grafana/provisioning:ro

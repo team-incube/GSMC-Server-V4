@@ -19,41 +19,41 @@ class ModifyDataGsmProjectCacheServiceTest :
         beforeEach {
             clearAllMocks()
             every { cachePort.invalidateAll() } just runs
-            every { cachePort.markEventProcessed(any()) } just runs
+            every { cachePort.releaseEventProcessed(any()) } just runs
         }
 
         Given("처음 보는 이벤트 id일 때") {
-            Then("캐시를 무효화한 뒤 이벤트를 처리 완료로 기록한다") {
-                every { cachePort.isEventAlreadyProcessed("evt_1") } returns false
+            Then("이벤트를 선점한 뒤 캐시를 무효화한다") {
+                every { cachePort.tryMarkEventProcessed("evt_1") } returns true
 
                 service.execute("evt_1")
 
                 verifyOrder {
+                    cachePort.tryMarkEventProcessed("evt_1")
                     cachePort.invalidateAll()
-                    cachePort.markEventProcessed("evt_1")
                 }
+                verify(exactly = 0) { cachePort.releaseEventProcessed(any()) }
             }
         }
 
-        Given("이미 처리 완료로 기록된 이벤트 id일 때") {
+        Given("이미 선점된 이벤트 id일 때") {
             Then("다시 무효화하지 않는다") {
-                every { cachePort.isEventAlreadyProcessed("evt_1") } returns true
+                every { cachePort.tryMarkEventProcessed("evt_1") } returns false
 
                 service.execute("evt_1")
 
                 verify(exactly = 0) { cachePort.invalidateAll() }
-                verify(exactly = 0) { cachePort.markEventProcessed(any()) }
             }
         }
 
         Given("캐시 무효화 자체가 실패할 때") {
-            Then("이벤트를 처리 완료로 기록하지 않아 재전송 시 다시 무효화를 시도할 수 있다") {
-                every { cachePort.isEventAlreadyProcessed("evt_1") } returns false
+            Then("선점을 해제해 재전송 시 다시 무효화를 시도할 수 있다") {
+                every { cachePort.tryMarkEventProcessed("evt_1") } returns true
                 every { cachePort.invalidateAll() } throws IllegalStateException("Redis 장애")
 
                 shouldThrow<IllegalStateException> { service.execute("evt_1") }
 
-                verify(exactly = 0) { cachePort.markEventProcessed(any()) }
+                verify(exactly = 1) { cachePort.releaseEventProcessed("evt_1") }
             }
         }
     })

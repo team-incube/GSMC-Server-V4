@@ -6,10 +6,12 @@ type File {
     originalName: String!
     """파일을 조회할 수 있는 presigned URL입니다. 만료 전까지는 같은 URL이 재사용될 수 있습니다."""
     uri: String!
-    """`uri`와 동일한 presigned URL입니다."""
-    fileUrl: String @deprecated(reason: "uri 를 사용하세요. 동일한 presigned URL 입니다.")
     fileOriginalName: String
     fileStoredName: String
+    """학생이 업로드할 때 고르거나 입력한 서류 종류입니다. 입력하지 않았으면 null입니다."""
+    documentType: String
+    """화면에 보여줄 파일명입니다. 점수를 제출하면 `카테고리_서류종류_학번.확장자`(예: `TOEIC_성적표_2105.pdf`)로 정해지고, 제출 전에는 원본 파일명입니다. 서류 종류를 입력하지 않았으면 서류종류 자리에 `증빙`이 들어갑니다."""
+    displayName: String!
 }
 
 """파일 직접 업로드를 위한 URL 생성 입력입니다."""
@@ -23,6 +25,8 @@ input CreatePresignedUploadUrlInput {
 input ConfirmFileUploadInput {
     fileKey: String!
     originalFileName: String!
+    """서류 종류입니다. documentTypeOptions 선택지 중 하나를 고르거나 직접 입력합니다. 50자 이하이며, 비우면 `증빙`으로 표시합니다."""
+    documentType: String
 }
 
 """스토리지에 파일을 직접 업로드할 때 사용하는 일회성 정보입니다."""
@@ -37,6 +41,8 @@ extend type Query {
     myFiles: [File!]!
     """현재 사용자가 소유한 파일 한 건을 조회합니다."""
     file(fileId: ID!): File!
+    """카테고리별 증빙 서류 종류 선택지입니다. 맞는 선택지가 없으면 학생이 직접 입력할 수 있습니다."""
+    documentTypeOptions(categoryType: CategoryType!): [String!]!
 }
 
 extend type Mutation {

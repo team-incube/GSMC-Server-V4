@@ -57,3 +57,31 @@ extend type Query {
     """조건과 페이지 정보를 사용해 회원을 검색합니다. 인증된 사용자가 호출할 수 있습니다."""
     searchMembers(input: SearchMemberInput!): SearchMemberPayload!
 }
+
+"""교사의 담임 학급 정보입니다."""
+type HomeroomPayload {
+    """담임 학급 입력 화면에서 응답했는지 여부입니다. false면 아직 응답하지 않았으므로 입력 화면을 보여줄 수 있습니다."""
+    answered: Boolean!
+    """담임 학년입니다. 담임이 아니거나 아직 응답하지 않았으면 null입니다."""
+    grade: Int
+    """담임 반입니다. 담임이 아니거나 아직 응답하지 않았으면 null입니다."""
+    classNumber: Int
+}
+
+"""교사 담임 학급 저장 입력입니다. 학년과 반을 모두 비우면 담임이 아닌 것으로 저장합니다(입력을 건너뛴 경우 포함)."""
+input UpdateMyHomeroomInput {
+    """담임 학년입니다. 1 이상 3 이하이며, 반과 함께 입력해야 합니다."""
+    grade: Int
+    """담임 반입니다. 1 이상 4 이하이며, 학년과 함께 입력해야 합니다."""
+    classNumber: Int
+}
+
+extend type Query {
+    """교사 이상 권한인 현재 사용자의 담임 학급을 조회합니다."""
+    myHomeroom: HomeroomPayload!
+}
+
+extend type Mutation {
+    """교사 이상 권한인 현재 사용자의 담임 학급을 저장합니다. 한 학급에는 담임을 한 명만 등록할 수 있습니다."""
+    updateMyHomeroom(input: UpdateMyHomeroomInput!): HomeroomPayload!
+}

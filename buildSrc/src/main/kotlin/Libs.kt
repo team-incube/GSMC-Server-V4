@@ -10,7 +10,7 @@ object Libs {
     const val SPRING_BOOT_SECURITY = "org.springframework.boot:spring-boot-starter-security"
     const val SPRING_BOOT_WEB = "org.springframework.boot:spring-boot-starter-web"
     const val SPRING_BOOT_ACTUATOR = "org.springframework.boot:spring-boot-starter-actuator"
-    const val MICROMETER_REGISTRY_PROMETHEUS = "io.micrometer:micrometer-registry-prometheus"
+    const val MICROMETER_PROMETHEUS = "io.micrometer:micrometer-registry-prometheus"
 
     // Kotlin
     const val JACKSON_KOTLIN = "com.fasterxml.jackson.module:jackson-module-kotlin"
@@ -51,5 +51,9 @@ object Libs {
     const val MOCKK = "io.mockk:mockk:1.14.11"
     const val KOTEST_RUNNER = "io.kotest:kotest-runner-junit5:6.2.4"
     const val KOTEST_ASSERTIONS = "io.kotest:kotest-assertions-core:6.2.4"
+    const val SPRING_BOOT_DATA_JPA_TEST = "org.springframework.boot:spring-boot-starter-data-jpa-test"
+    const val SPRING_BOOT_TESTCONTAINERS = "org.springframework.boot:spring-boot-testcontainers"
+    const val TESTCONTAINERS_MYSQL = "org.testcontainers:testcontainers-mysql"
+    const val TESTCONTAINERS_JUNIT = "org.testcontainers:testcontainers-junit-jupiter"
     const val JUNIT_PLATFORM_LAUNCHER = "org.junit.platform:junit-platform-launcher"
 }

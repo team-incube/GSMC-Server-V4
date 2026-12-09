@@ -119,4 +119,13 @@ interface FileJpaRepository : JpaRepository<FileJpaEntity, Long> {
     fun unlinkFromScore(
         @Param("fileId") fileId: Long,
     ): Int
+
+    @Modifying(flushAutomatically = true)
+    @Query("update FileJpaEntity f set f.fileDisplayName = :displayName where f.fileId = :fileId")
+    fun updateDisplayName(
+        @Param("fileId") fileId: Long,
+        @Param("displayName") displayName: String,
+    ): Int
+
+    fun findAllByScoreScoreId(scoreId: Long): List<FileJpaEntity>
 }

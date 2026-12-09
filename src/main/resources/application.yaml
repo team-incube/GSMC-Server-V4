@@ -151,21 +151,26 @@ discord:
     queue-capacity: ${DISCORD_ERROR_ALERT_QUEUE_CAPACITY:100}
 
 management:
+  server:
+    # 메트릭·actuator는 외부에 publish하지 않는 별도 포트에서만 제공한다.
+    port: ${MANAGEMENT_PORT:8081}
+  metrics:
+    tags:
+      application: ${spring.application.name}
   endpoints:
     web:
       exposure:
-        include: health,prometheus
+        include: health, prometheus
   endpoint:
     health:
       show-details: never
       show-components: always
       probes:
         enabled: true
+        # 배포 스크립트가 쓰는 /livez, /readyz는 메인 포트에 남긴다.
+        add-additional-paths: true
       group:
         liveness:
           include: livenessState
         readiness:
           include: readinessState,db,redis
-  metrics:
-    tags:
-      application: ${spring.application.name}

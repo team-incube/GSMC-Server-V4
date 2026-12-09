@@ -49,4 +49,10 @@ class FileJpaEntity(
     /** 서버에 저장된 파일명 */
     @Column(name = "file_stored_name", nullable = false, length = 255)
     val fileStoredName: String,
+    /** 학생이 업로드할 때 고른 서류 종류 */
+    @Column(name = "document_type", nullable = true, length = 50)
+    val documentType: String? = null,
+    /** 점수 제출 시 만든 표시용 파일명 (`카테고리_서류종류_학번.확장자`) */
+    @Column(name = "file_display_name", nullable = true, length = 255)
+    val fileDisplayName: String? = null,
 )

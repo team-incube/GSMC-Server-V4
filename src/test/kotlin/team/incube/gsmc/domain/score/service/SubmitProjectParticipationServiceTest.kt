@@ -90,6 +90,8 @@ class SubmitProjectParticipationServiceTest :
 
         beforeEach {
             clearAllMocks()
+            every { filePersistencePort.refreshDisplayNamesByScoreId(any()) } just runs
+            every { filePersistencePort.refreshDisplayNamesByEvidenceId(any()) } just runs
             TransactionSynchronizationManager.clear()
             transactionManager.commitCount = 0
             transactionManager.rollbackCount = 0
