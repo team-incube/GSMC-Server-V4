@@ -3,7 +3,7 @@
 package team.incube.gsmc.domain.file.port.`in`
 
 /**
- * 파일 접근용 presigned URL 생성 유스케이스 인터페이스입니다. GraphQL `File.fileUrl` 필드
+ * 파일 접근용 presigned URL 생성 유스케이스 인터페이스입니다. GraphQL `File.uri` 필드
  * 리졸버가 호출할 때마다 새로 발급한다.
  */
 interface GenerateFileAccessUrlUseCase {
