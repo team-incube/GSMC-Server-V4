@@ -30,7 +30,15 @@ class EvidenceDocumentWebAdapterTest :
                         )
                     every {
                         searchEvidenceDocumentsUseCase.execute(
-                            SearchEvidenceDocumentsQuery(2, 1, CategoryType.JLPT, "성적표", ScoreStatus.PENDING, 10, 1),
+                            SearchEvidenceDocumentsQuery(
+                                2,
+                                1,
+                                setOf(CategoryType.JLPT),
+                                "성적표",
+                                ScoreStatus.PENDING,
+                                10,
+                                1,
+                            ),
                         )
                     } returns EvidenceDocumentSearchResult(emptyList(), 11L, 2)
 
@@ -39,6 +47,22 @@ class EvidenceDocumentWebAdapterTest :
                     result.totalElements shouldBe 11
                     result.totalPages shouldBe 2
                     result.items shouldBe emptyList()
+                }
+            }
+        }
+
+        Given("카테고리 조건을 만들 때") {
+            When("categoryTypes와 deprecated된 categoryType을 함께 보내면") {
+                Then("중복 없이 합친다") {
+                    SearchEvidenceDocumentInput(
+                        categoryType = CategoryType.TOEIC,
+                        categoryTypes = listOf(CategoryType.TOEIC, CategoryType.JLPT, CategoryType.JPT),
+                    ).toQuery().categoryTypes shouldBe setOf(CategoryType.TOEIC, CategoryType.JLPT, CategoryType.JPT)
+                }
+            }
+            When("둘 다 보내지 않으면") {
+                Then("카테고리로 거르지 않는다") {
+                    SearchEvidenceDocumentInput().toQuery().categoryTypes shouldBe emptySet()
                 }
             }
         }

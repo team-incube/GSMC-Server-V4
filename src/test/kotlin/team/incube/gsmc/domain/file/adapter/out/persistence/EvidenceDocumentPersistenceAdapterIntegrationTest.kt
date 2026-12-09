@@ -67,11 +67,11 @@ class EvidenceDocumentPersistenceAdapterIntegrationTest {
 
         val jlptResult =
             adapter.findAllBySearchCondition(
-                SearchEvidenceDocumentsQuery(categoryType = CategoryType.JLPT),
+                SearchEvidenceDocumentsQuery(categoryTypes = setOf(CategoryType.JLPT)),
             )
         val toeicResult =
             adapter.findAllBySearchCondition(
-                SearchEvidenceDocumentsQuery(categoryType = CategoryType.TOEIC),
+                SearchEvidenceDocumentsQuery(categoryTypes = setOf(CategoryType.TOEIC)),
             )
         val byDocument = adapter.findAllBySearchCondition(SearchEvidenceDocumentsQuery(documentType = "성적표"))
 
@@ -79,6 +79,20 @@ class EvidenceDocumentPersistenceAdapterIntegrationTest {
         assertEquals(CategoryType.JLPT, jlptResult.single().categoryType)
         assertEquals(listOf(toeicFile), toeicResult.map { it.file.fileId })
         assertEquals(listOf(toeicFile), byDocument.map { it.file.fileId })
+
+        val certified =
+            adapter.findAllBySearchCondition(
+                SearchEvidenceDocumentsQuery(
+                    categoryTypes = setOf(CategoryType.TOEIC, CategoryType.JLPT, CategoryType.JPT),
+                ),
+            )
+        assertEquals(setOf(toeicFile, jlptFile), certified.map { it.file.fileId }.toSet())
+        assertEquals(
+            2L,
+            adapter.countBySearchCondition(
+                SearchEvidenceDocumentsQuery(categoryTypes = setOf(CategoryType.TOEIC, CategoryType.JLPT)),
+            ),
+        )
     }
 
     private fun insertUser(
