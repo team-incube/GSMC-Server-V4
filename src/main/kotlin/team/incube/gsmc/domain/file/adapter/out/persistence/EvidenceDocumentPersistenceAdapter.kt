@@ -88,7 +88,13 @@ class EvidenceDocumentPersistenceAdapter(
         listOfNotNull(
             query.grade?.let { userJpaEntity.userGrade.eq(it) },
             query.classNumber?.let { userJpaEntity.userClassNumber.eq(it) },
-            query.categoryType?.let { categoryCondition(it) },
+            query.categoryTypes
+                .takeIf { it.isNotEmpty() }
+                ?.map {
+                    categoryCondition(
+                        it,
+                    )
+                }?.reduce(BooleanExpression::or),
             query.documentType?.let { fileJpaEntity.documentType.eq(it) },
             query.scoreStatus?.let { scoreJpaEntity.scoreStatus.eq(it) },
         )
