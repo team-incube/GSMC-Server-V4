@@ -39,11 +39,7 @@ dependencies {
     implementation(Libs.SPRING_BOOT_SECURITY)
     implementation(Libs.SPRING_BOOT_WEB)
     implementation(Libs.SPRING_BOOT_ACTUATOR)
-<<<<<<< HEAD
-    runtimeOnly(Libs.MICROMETER_REGISTRY_PROMETHEUS)
-=======
     implementation(Libs.MICROMETER_PROMETHEUS)
->>>>>>> 010d42bca2bbc1061d68ddc3708dfcba9acada11
     implementation(Libs.JACKSON_KOTLIN)
     implementation(Libs.KOTLIN_REFLECT)
     implementation(Libs.QUERYDSL_JPA)
