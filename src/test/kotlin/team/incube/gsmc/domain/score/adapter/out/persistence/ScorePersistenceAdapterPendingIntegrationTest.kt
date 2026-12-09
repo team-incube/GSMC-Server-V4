@@ -13,6 +13,7 @@ import org.testcontainers.junit.jupiter.Testcontainers
 import org.testcontainers.mysql.MySQLContainer
 import team.incube.gsmc.domain.category.CategoryType
 import team.incube.gsmc.domain.score.SearchPendingScoresQuery
+import team.incube.gsmc.domain.score.SearchRejectedScoresQuery
 import team.incube.gsmc.global.config.QueryDslConfig
 import java.time.LocalDateTime
 import kotlin.test.assertEquals
@@ -111,6 +112,28 @@ class ScorePersistenceAdapterPendingIntegrationTest {
 
         assertEquals(ids.reversed(), paged)
         assertEquals(paged.size.toLong(), adapter.countPendingBySearchCondition(condition))
+    }
+
+    @Test
+    fun `반려 사례는 REJECTED만, 연도 경계와 영역 조건으로 거른다`() {
+        val lastYear = insertScore(kim, CategoryType.CERTIFICATE, "REJECTED", -1)
+        val thisYear = insertScore(lee, CategoryType.CERTIFICATE, "REJECTED", 0)
+        val jlpt = insertScore(park, CategoryType.TOEIC, "REJECTED", 2, submittedCategoryType = CategoryType.JLPT)
+        insertScore(kim, CategoryType.CERTIFICATE, "PENDING", 3)
+
+        fun rejected(
+            year: Int?,
+            categoryType: CategoryType? = null,
+        ) = SearchRejectedScoresQuery(year, categoryType, 100, 0)
+
+        fun ids(query: SearchRejectedScoresQuery) = adapter.findAllRejectedBySearchCondition(query).map { it.scoreId }
+
+        assertEquals(listOf(jlpt, thisYear, lastYear), ids(rejected(null)))
+        assertEquals(listOf(jlpt, thisYear), ids(rejected(2026)))
+        assertEquals(listOf(lastYear), ids(rejected(2025)))
+        assertEquals(listOf(jlpt), ids(rejected(2026, CategoryType.JLPT)))
+        assertEquals(emptyList(), ids(rejected(2026, CategoryType.TOEIC)))
+        assertEquals(2L, adapter.countRejectedBySearchCondition(rejected(2026)))
     }
 
     private fun query(

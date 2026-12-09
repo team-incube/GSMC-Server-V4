@@ -19,6 +19,7 @@ import team.incube.gsmc.domain.score.Score
 import team.incube.gsmc.domain.score.ScoreCalculationRow
 import team.incube.gsmc.domain.score.ScoreStatus
 import team.incube.gsmc.domain.score.SearchPendingScoresQuery
+import team.incube.gsmc.domain.score.SearchRejectedScoresQuery
 import team.incube.gsmc.domain.score.adapter.out.persistence.entity.QScoreJpaEntity.scoreJpaEntity
 import team.incube.gsmc.domain.score.adapter.out.persistence.entity.QScoreUniqueSlotJpaEntity.scoreUniqueSlotJpaEntity
 import team.incube.gsmc.domain.score.adapter.out.persistence.entity.ScoreJpaEntity
@@ -34,6 +35,7 @@ import team.incube.gsmc.global.annotation.PortDirection
 import team.incube.gsmc.global.annotation.adapter.Adapter
 import team.incube.gsmc.global.exception.ErrorCode
 import team.incube.gsmc.global.exception.GsmcException
+import java.time.LocalDateTime
 
 private val projectScorePriority =
     CaseBuilder()
@@ -179,6 +181,43 @@ class ScorePersistenceAdapter(
             .join(scoreJpaEntity.category)
             .where(*buildPendingConditions(query).toTypedArray())
             .fetchOne() ?: 0L
+
+    override fun findAllRejectedBySearchCondition(query: SearchRejectedScoresQuery): List<Score> {
+        val entities =
+            queryFactory
+                .selectFrom(scoreJpaEntity)
+                .join(scoreJpaEntity.category)
+                .fetchJoin()
+                .leftJoin(scoreJpaEntity.evidence)
+                .fetchJoin()
+                .where(*buildRejectedConditions(query).toTypedArray())
+                .orderBy(scoreJpaEntity.updatedAt.desc(), scoreJpaEntity.scoreId.desc())
+                .offset(query.page.toLong() * query.limit)
+                .limit(query.limit.toLong())
+                .fetch()
+
+        return toDomainsWithFiles(entities)
+    }
+
+    override fun countRejectedBySearchCondition(query: SearchRejectedScoresQuery): Long =
+        queryFactory
+            .select(scoreJpaEntity.count())
+            .from(scoreJpaEntity)
+            .join(scoreJpaEntity.category)
+            .where(*buildRejectedConditions(query).toTypedArray())
+            .fetchOne() ?: 0L
+
+    /** 반려 사례 검색 조건 — 연도는 `updated_at` 범위 조건이라 `(score_status, updated_at)` 인덱스를 쓴다. */
+    private fun buildRejectedConditions(query: SearchRejectedScoresQuery): List<BooleanExpression> =
+        listOfNotNull(
+            scoreJpaEntity.scoreStatus.eq(ScoreStatus.REJECTED),
+            query.year?.let {
+                scoreJpaEntity.updatedAt
+                    .goe(LocalDateTime.of(it, 1, 1, 0, 0))
+                    .and(scoreJpaEntity.updatedAt.lt(LocalDateTime.of(it + 1, 1, 1, 0, 0)))
+            },
+            query.categoryType?.let { categoryTypeCondition(it) },
+        )
 
     /**
      * 심사 대기 점수 검색 조건을 QueryDSL의 동적 WHERE 조건 목록으로 변환한다. 값이 null인 조건은 제외된다.
