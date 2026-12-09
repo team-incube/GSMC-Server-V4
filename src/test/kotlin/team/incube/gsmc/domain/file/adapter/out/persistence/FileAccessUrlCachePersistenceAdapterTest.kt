@@ -107,4 +107,38 @@ class FileAccessUrlCachePersistenceAdapterTest :
                 }
             }
         }
+
+        Given("내려받기용 URL을 캐싱할 때") {
+            When("같은 파일을 다른 이름으로 저장하면") {
+                Then("파일 이름마다 다른 키에 저장하고 같은 키로 조회한다") {
+                    val keys = mutableListOf<String>()
+                    every { valueOperations.set(capture(keys), any(), any<Duration>()) } just runs
+
+                    adapter.saveAttachment("key-1", "TOEIC_성적표_2105.pdf", "https://s3.example.com/a")
+                    adapter.saveAttachment("key-1", "TOEIC_증빙_2105.pdf", "https://s3.example.com/b")
+
+                    keys.size shouldBe 2
+                    keys.all { it.startsWith("file:download-url:key-1:") } shouldBe true
+                    (keys[0] != keys[1]) shouldBe true
+
+                    every { valueOperations.get(keys[0]) } returns "https://s3.example.com/a"
+                    adapter.findAttachment("key-1", "TOEIC_성적표_2105.pdf") shouldBe "https://s3.example.com/a"
+                }
+            }
+            When("Redis 조회가 실패하면") {
+                Then("캐시 미스로 처리한다") {
+                    every { valueOperations.get(any()) } throws RedisConnectionFailureException("down")
+
+                    adapter.findAttachment("key-1", "a.pdf").shouldBeNull()
+                }
+            }
+            When("Redis 저장이 실패하면") {
+                Then("예외를 전파하지 않는다") {
+                    every { valueOperations.set(any(), any(), any<Duration>()) } throws
+                        RedisConnectionFailureException("down")
+
+                    shouldNotThrowAny { adapter.saveAttachment("key-1", "a.pdf", "https://s3.example.com/a") }
+                }
+            }
+        }
     })

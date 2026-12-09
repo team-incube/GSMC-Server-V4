@@ -12,6 +12,8 @@ type File {
     documentType: String
     """화면에 보여줄 파일명입니다. 점수를 제출하면 `카테고리_서류종류_학번.확장자`(예: `TOEIC_성적표_2105.pdf`)로 정해지고, 제출 전에는 원본 파일명입니다. 서류 종류를 입력하지 않았으면 서류종류 자리에 `증빙`이 들어갑니다."""
     displayName: String!
+    """내려받기용 presigned URL입니다. 브라우저가 `displayName` 이름으로 저장합니다. 미리보기에는 `uri`를 쓰세요."""
+    downloadUri: String!
 }
 
 """파일 직접 업로드를 위한 URL 생성 입력입니다."""
