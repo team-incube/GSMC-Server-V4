@@ -101,4 +101,23 @@ class S3FileStorageAdapterTest :
                 }
             }
         }
+
+        Given("createPresignedAttachmentUrl로 내려받기용 URL을 발급할 때") {
+            When("한글 파일 이름을 전달하면") {
+                Then("Content-Disposition에 ASCII 대체 이름과 UTF-8 인코딩 이름을 함께 지정한다") {
+                    val presigned = mockk<PresignedGetObjectRequest>()
+                    every { presigned.url() } returns URI.create("https://s3.example.com/attachment").toURL()
+                    val requestSlot = slot<software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest>()
+                    every { s3Presigner.presignGetObject(capture(requestSlot)) } returns presigned
+
+                    val result = adapter.createPresignedAttachmentUrl("files/key.pdf", "TOEIC_성적표_2105.pdf")
+
+                    result shouldBe "https://s3.example.com/attachment"
+                    requestSlot.captured.getObjectRequest().key() shouldBe "files/key.pdf"
+                    requestSlot.captured.getObjectRequest().responseContentDisposition() shouldBe
+                        "attachment; filename=\"TOEIC_____2105.pdf\"; " +
+                        "filename*=UTF-8''TOEIC_%EC%84%B1%EC%A0%81%ED%91%9C_2105.pdf"
+                }
+            }
+        }
     })

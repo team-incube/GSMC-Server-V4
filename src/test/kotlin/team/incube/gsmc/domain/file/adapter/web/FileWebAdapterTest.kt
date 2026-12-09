@@ -14,6 +14,7 @@ import team.incube.gsmc.domain.file.port.`in`.FetchDocumentTypeOptionsUseCase
 import team.incube.gsmc.domain.file.port.`in`.FetchFileUseCase
 import team.incube.gsmc.domain.file.port.`in`.FetchMyFilesUseCase
 import team.incube.gsmc.domain.file.port.`in`.GenerateFileAccessUrlUseCase
+import team.incube.gsmc.domain.file.port.`in`.GenerateFileDownloadUrlUseCase
 import team.incube.gsmc.domain.file.port.`in`.RemoveFileUseCase
 import java.time.Instant
 
@@ -26,6 +27,7 @@ class FileWebAdapterTest :
         val confirmFileUploadUseCase = mockk<ConfirmFileUploadUseCase>()
         val generateFileAccessUrlUseCase = mockk<GenerateFileAccessUrlUseCase>()
         val fetchDocumentTypeOptionsUseCase = mockk<FetchDocumentTypeOptionsUseCase>()
+        val generateFileDownloadUrlUseCase = mockk<GenerateFileDownloadUrlUseCase>()
         val webAdapter =
             FileWebAdapter(
                 fetchMyFilesUseCase = fetchMyFilesUseCase,
@@ -35,6 +37,7 @@ class FileWebAdapterTest :
                 confirmFileUploadUseCase = confirmFileUploadUseCase,
                 generateFileAccessUrlUseCase = generateFileAccessUrlUseCase,
                 fetchDocumentTypeOptionsUseCase = fetchDocumentTypeOptionsUseCase,
+                generateFileDownloadUrlUseCase = generateFileDownloadUrlUseCase,
             )
 
         fun file(fileId: Long) =
@@ -156,6 +159,17 @@ class FileWebAdapterTest :
                     every { confirmFileUploadUseCase.execute("key-11", "a.pdf", "성적표") } returns file(11L)
 
                     webAdapter.confirmFileUpload(ConfirmFileUploadInput("key-11", "a.pdf", "성적표")).fileId shouldBe 11L
+                }
+            }
+        }
+
+        Given("File.downloadUri 필드를 리졸브할 때") {
+            When("File 도메인 객체를 전달하면") {
+                Then("GenerateFileDownloadUrlUseCase가 발급한 내려받기 URL을 반환한다") {
+                    val target = file(12L)
+                    every { generateFileDownloadUrlUseCase.execute(target) } returns "https://s3.example.com/attachment"
+
+                    webAdapter.downloadUri(target) shouldBe "https://s3.example.com/attachment"
                 }
             }
         }

@@ -23,6 +23,7 @@ import team.incube.gsmc.domain.score.port.`in`.FetchMyScoresByCategoryUseCase
 import team.incube.gsmc.domain.score.port.`in`.FetchMyScoresUseCase
 import team.incube.gsmc.domain.score.port.`in`.FetchMyTotalScoreUseCase
 import team.incube.gsmc.domain.score.port.`in`.FetchPendingScoresUseCase
+import team.incube.gsmc.domain.score.port.`in`.FetchRejectedScoreCasesUseCase
 import team.incube.gsmc.domain.score.port.`in`.FetchScoreUseCase
 import team.incube.gsmc.domain.score.port.`in`.FetchScoresByCategoryUseCase
 import team.incube.gsmc.domain.score.port.`in`.FetchScoresByDgProjectIdUseCase
@@ -51,6 +52,7 @@ class ScoreWebAdapter(
     private val fetchMyPercentInGradeUseCase: FetchMyPercentInGradeUseCase,
     private val fetchScoresByDgProjectIdUseCase: FetchScoresByDgProjectIdUseCase,
     private val fetchPendingScoresUseCase: FetchPendingScoresUseCase,
+    private val fetchRejectedScoreCasesUseCase: FetchRejectedScoreCasesUseCase,
     private val appendMyScoreWithFileUseCase: AppendMyScoreWithFileUseCase,
     private val appendMyScoreWithValueUseCase: AppendMyScoreWithValueUseCase,
     private val appendMyScoreOnlyUseCase: AppendMyScoreOnlyUseCase,
@@ -86,6 +88,11 @@ class ScoreWebAdapter(
     fun pendingScores(
         @Argument input: SearchPendingScoreInput,
     ): PendingScorePagePayload = fetchPendingScoresUseCase.execute(input.toQuery()).toPayload()
+
+    @QueryMapping
+    fun rejectedScoreCases(
+        @Argument input: SearchRejectedScoreCaseInput,
+    ): RejectedScoreCasePagePayload = fetchRejectedScoreCasesUseCase.execute(input.toQuery()).toPayload()
 
     @QueryMapping
     fun myTotalScore(

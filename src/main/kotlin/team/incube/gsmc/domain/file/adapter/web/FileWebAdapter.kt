@@ -13,6 +13,7 @@ import team.incube.gsmc.domain.file.port.`in`.FetchDocumentTypeOptionsUseCase
 import team.incube.gsmc.domain.file.port.`in`.FetchFileUseCase
 import team.incube.gsmc.domain.file.port.`in`.FetchMyFilesUseCase
 import team.incube.gsmc.domain.file.port.`in`.GenerateFileAccessUrlUseCase
+import team.incube.gsmc.domain.file.port.`in`.GenerateFileDownloadUrlUseCase
 import team.incube.gsmc.domain.file.port.`in`.RemoveFileUseCase
 
 /**
@@ -30,6 +31,7 @@ class FileWebAdapter(
     private val confirmFileUploadUseCase: ConfirmFileUploadUseCase,
     private val generateFileAccessUrlUseCase: GenerateFileAccessUrlUseCase,
     private val fetchDocumentTypeOptionsUseCase: FetchDocumentTypeOptionsUseCase,
+    private val generateFileDownloadUrlUseCase: GenerateFileDownloadUrlUseCase,
 ) {
     @QueryMapping
     fun myFiles(): List<File> = fetchMyFilesUseCase.execute()
@@ -64,4 +66,7 @@ class FileWebAdapter(
 
     @SchemaMapping(typeName = "File", field = "uri")
     fun uri(file: File): String = generateFileAccessUrlUseCase.execute(file.fileKey)
+
+    @SchemaMapping(typeName = "File", field = "downloadUri")
+    fun downloadUri(file: File): String = generateFileDownloadUrlUseCase.execute(file)
 }

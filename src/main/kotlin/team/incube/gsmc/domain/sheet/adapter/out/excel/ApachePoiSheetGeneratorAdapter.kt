@@ -4,6 +4,8 @@ import org.apache.poi.ss.usermodel.CellType
 import org.apache.poi.ss.usermodel.HorizontalAlignment
 import org.apache.poi.ss.usermodel.VerticalAlignment
 import org.apache.poi.xssf.usermodel.XSSFWorkbook
+import team.incube.gsmc.domain.category.CategoryType
+import team.incube.gsmc.domain.sheet.SHEET_CATEGORY_TYPES
 import team.incube.gsmc.domain.sheet.ScoreSheetRow
 import team.incube.gsmc.domain.sheet.port.out.SheetGeneratorPort
 import team.incube.gsmc.global.annotation.PortDirection
@@ -12,7 +14,23 @@ import team.incube.gsmc.global.exception.ErrorCode
 import team.incube.gsmc.global.exception.GsmcException
 import java.io.ByteArrayOutputStream
 
-private val HEADERS = listOf("학년", "반", "번호", "이름", "총점")
+private val CATEGORY_HEADERS =
+    mapOf(
+        CategoryType.CERTIFICATE to "자격증",
+        CategoryType.TOPCIT to "TOPCIT",
+        CategoryType.TOEIC to "어학(TOEIC·JLPT·JPT)",
+        CategoryType.READ_A_THON to "독서마라톤",
+        CategoryType.VOLUNTEER to "봉사활동",
+        CategoryType.PROJECT_PARTICIPATION to "프로젝트 참여",
+        CategoryType.AWARD to "수상경력",
+        CategoryType.ACADEMIC_GRADE to "교과성적",
+        CategoryType.EXTERNAL_ACTIVITY to "외부활동",
+        CategoryType.NCS to "직업기초능력평가",
+        CategoryType.NEWRROW_SCHOOL to "뉴로우스쿨참여",
+    )
+
+private val HEADERS =
+    listOf("학년", "반", "번호", "이름") + SHEET_CATEGORY_TYPES.map { CATEGORY_HEADERS.getValue(it) } + "총점"
 
 @Adapter(direction = PortDirection.OUTBOUND)
 class ApachePoiSheetGeneratorAdapter : SheetGeneratorPort {
@@ -47,7 +65,16 @@ class ApachePoiSheetGeneratorAdapter : SheetGeneratorPort {
                             setCellType(CellType.STRING)
                             setCellValue(row.name)
                         }
-                        dataRow.createCell(4).setCellValue(row.totalScore.toDouble())
+                        SHEET_CATEGORY_TYPES.forEachIndexed { index, categoryType ->
+                            // 학년상 집계 제외 영역은 0점과 구분되도록 빈 칸으로 둔다
+                            row.categoryScores[categoryType]?.let {
+                                dataRow
+                                    .createCell(
+                                        4 + index,
+                                    ).setCellValue(it.toDouble())
+                            }
+                        }
+                        dataRow.createCell(HEADERS.lastIndex).setCellValue(row.totalScore.toDouble())
                     }
 
                     HEADERS.indices.forEach { index ->
