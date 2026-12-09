@@ -73,6 +73,11 @@ class EvidenceServiceSupport(
         requested.filterNot { it in existing }.forEach { filePersistencePort.linkToEvidence(it, evidenceId) }
     }
 
+    /** 증빙자료가 점수에 연결되어 있으면 그 점수 기준으로 파일의 표시용 파일명을 다시 만든다. */
+    fun refreshDisplayNames(evidenceId: Long) {
+        filePersistencePort.refreshDisplayNamesByEvidenceId(evidenceId)
+    }
+
     fun withFiles(evidence: Evidence): Evidence =
         evidence.copy(files = filePersistencePort.findAllByEvidenceId(evidence.evidenceId))
 

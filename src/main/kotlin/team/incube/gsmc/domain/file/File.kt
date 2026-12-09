@@ -15,6 +15,8 @@ const val MAX_FILE_SIZE_BYTES = 20L * 1024 * 1024
  * GraphQL 응답 시점에 presigned GET URL(`File.uri`)로 변환된다.
  * @param fileOriginalName 사용자가 업로드한 원본 파일명
  * @param fileStoredName 서버에 저장된 파일명
+ * @param documentType 학생이 업로드할 때 고른 서류 종류 (예: 성적표), 입력하지 않았으면 null
+ * @param fileDisplayName 점수 제출 시 만든 표시용 파일명(`카테고리_서류종류_학번.확장자`), 아직 제출 전이면 null
  */
 data class File(
     val fileId: Long,
@@ -24,10 +26,16 @@ data class File(
     val fileStoredName: String,
     val scoreId: Long? = null,
     val evidenceId: Long? = null,
+    val documentType: String? = null,
+    val fileDisplayName: String? = null,
 ) {
     val id: Long
         get() = fileId
 
     val originalName: String
         get() = fileOriginalName
+
+    /** 화면에 보여줄 파일명. 점수 제출 전이라 표시용 파일명이 없으면 원본 파일명을 쓴다. */
+    val displayName: String
+        get() = fileDisplayName ?: fileOriginalName
 }

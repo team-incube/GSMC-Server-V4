@@ -120,6 +120,7 @@ class ModifyMyScoreService(
     ) {
         score.file?.let { filePersistencePort.unlinkFromScore(it.fileId) }
         filePersistencePort.linkToScore(newFile.fileId, score.scoreId)
+        filePersistencePort.refreshDisplayNamesByScoreId(score.scoreId)
     }
 
     /**

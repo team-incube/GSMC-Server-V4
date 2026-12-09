@@ -178,6 +178,28 @@ class ConfirmFileUploadServiceTest :
                     savedFileSlot.captured.fileKey shouldBe fileKey
                     savedFileSlot.captured.fileOriginalName shouldBe "original.png"
                     savedFileSlot.captured.fileStoredName shouldBe "uuid_original.png"
+                    savedFileSlot.captured.documentType shouldBe null
+                }
+            }
+
+            When("서류 종류를 함께 전달하면") {
+                Then("앞뒤 공백을 지운 서류 종류를 함께 저장한다") {
+                    every { filePersistencePort.findByFileKey(fileKey) } returns null
+                    every { fileStoragePort.getObjectSize(fileKey) } returns 1024L
+                    val savedFileSlot = slot<File>()
+                    every { filePersistencePort.save(capture(savedFileSlot)) } answers { savedFileSlot.captured }
+
+                    service.execute(fileKey, "original.png", "  성적표 ")
+
+                    savedFileSlot.captured.documentType shouldBe "성적표"
+                }
+            }
+
+            When("서류 종류가 50자를 넘으면") {
+                Then("INVALID_DOCUMENT_TYPE 예외를 던지고 저장하지 않는다") {
+                    shouldThrow<GsmcException> { service.execute(fileKey, "original.png", "가".repeat(51)) }
+                        .errorCode shouldBe ErrorCode.INVALID_DOCUMENT_TYPE
+                    verify(exactly = 0) { filePersistencePort.save(any()) }
                 }
             }
         }

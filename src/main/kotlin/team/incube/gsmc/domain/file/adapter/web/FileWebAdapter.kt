@@ -5,9 +5,11 @@ import org.springframework.graphql.data.method.annotation.MutationMapping
 import org.springframework.graphql.data.method.annotation.QueryMapping
 import org.springframework.graphql.data.method.annotation.SchemaMapping
 import org.springframework.stereotype.Controller
+import team.incube.gsmc.domain.category.CategoryType
 import team.incube.gsmc.domain.file.File
 import team.incube.gsmc.domain.file.port.`in`.ConfirmFileUploadUseCase
 import team.incube.gsmc.domain.file.port.`in`.CreatePresignedUploadUrlUseCase
+import team.incube.gsmc.domain.file.port.`in`.FetchDocumentTypeOptionsUseCase
 import team.incube.gsmc.domain.file.port.`in`.FetchFileUseCase
 import team.incube.gsmc.domain.file.port.`in`.FetchMyFilesUseCase
 import team.incube.gsmc.domain.file.port.`in`.GenerateFileAccessUrlUseCase
@@ -27,6 +29,7 @@ class FileWebAdapter(
     private val createPresignedUploadUrlUseCase: CreatePresignedUploadUrlUseCase,
     private val confirmFileUploadUseCase: ConfirmFileUploadUseCase,
     private val generateFileAccessUrlUseCase: GenerateFileAccessUrlUseCase,
+    private val fetchDocumentTypeOptionsUseCase: FetchDocumentTypeOptionsUseCase,
 ) {
     @QueryMapping
     fun myFiles(): List<File> = fetchMyFilesUseCase.execute()
@@ -44,7 +47,12 @@ class FileWebAdapter(
     @MutationMapping
     fun confirmFileUpload(
         @Argument input: ConfirmFileUploadInput,
-    ): File = confirmFileUploadUseCase.execute(input.fileKey, input.originalFileName)
+    ): File = confirmFileUploadUseCase.execute(input.fileKey, input.originalFileName, input.documentType)
+
+    @QueryMapping
+    fun documentTypeOptions(
+        @Argument categoryType: CategoryType,
+    ): List<String> = fetchDocumentTypeOptionsUseCase.execute(categoryType)
 
     @MutationMapping
     fun createPresignedUploadUrl(

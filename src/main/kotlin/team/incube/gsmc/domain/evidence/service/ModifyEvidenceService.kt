@@ -57,6 +57,7 @@ class ModifyEvidenceService(
                 evidence.copy(evidenceTitle = updatedTitle, evidenceContent = updatedContent),
             )
         evidenceServiceSupport.syncFiles(evidenceId, existingFileIds, requestedFileIds)
+        evidenceServiceSupport.refreshDisplayNames(evidenceId)
         return evidenceServiceSupport.withFiles(updated)
     }
 }

@@ -13,13 +13,16 @@ interface ConfirmFileUploadUseCase {
     /**
      * @param fileKey [CreatePresignedUploadUrlUseCase]가 발급한 오브젝트 스토리지 key
      * @param originalFileName 사용자가 업로드한 원본 파일명
+     * @param documentType 학생이 고르거나 입력한 서류 종류, 입력하지 않으면 null
      * @return 저장된 파일
      * @throws team.incube.gsmc.global.exception.GsmcException 오브젝트 스토리지에 해당 key의 객체가 없으면
      * [team.incube.gsmc.global.exception.ErrorCode.S3_OBJECT_NOT_FOUND], 객체 크기가 허용 크기를 초과하면
-     * [team.incube.gsmc.global.exception.ErrorCode.INVALID_FILE_SIZE]
+     * [team.incube.gsmc.global.exception.ErrorCode.INVALID_FILE_SIZE], 서류 종류가 50자를 넘으면
+     * [team.incube.gsmc.global.exception.ErrorCode.INVALID_DOCUMENT_TYPE]
      */
     fun execute(
         fileKey: String,
         originalFileName: String,
+        documentType: String? = null,
     ): File
 }
