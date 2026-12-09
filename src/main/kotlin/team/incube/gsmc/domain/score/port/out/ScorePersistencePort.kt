@@ -6,6 +6,7 @@ import team.incube.gsmc.domain.score.Score
 import team.incube.gsmc.domain.score.ScoreCalculationRow
 import team.incube.gsmc.domain.score.ScoreStatus
 import team.incube.gsmc.domain.score.SearchPendingScoresQuery
+import team.incube.gsmc.domain.score.SearchRejectedScoresQuery
 
 /**
  * 점수 요청 영속성을 추상화하는 아웃바운드 포트 인터페이스입니다.
@@ -138,6 +139,23 @@ interface ScorePersistencePort {
      * @return 조건에 맞는 전체 개수
      */
     fun countPendingBySearchCondition(query: SearchPendingScoresQuery): Long
+
+    /**
+     * 조건에 맞는 반려(REJECTED) 점수를 최근 수정(반려) 순으로 한 페이지 조회한다.
+     * 수정 시각이 같으면 점수 ID 내림차순으로 정렬해 페이지 사이 순서를 고정한다.
+     *
+     * @param query 검색 조건과 페이지 정보
+     * @return 해당 페이지의 반려 점수 목록
+     */
+    fun findAllRejectedBySearchCondition(query: SearchRejectedScoresQuery): List<Score>
+
+    /**
+     * 조건에 맞는 반려(REJECTED) 점수의 전체 개수를 조회한다.
+     *
+     * @param query 검색 조건 (페이지 정보는 무시한다)
+     * @return 조건에 맞는 전체 개수
+     */
+    fun countRejectedBySearchCondition(query: SearchRejectedScoresQuery): Long
 
     /** 특정 사용자가 내부 Project에 연결한 점수 요청을 조회한다. */
     fun findByUserIdAndProjectId(
