@@ -13,6 +13,9 @@ services:
     depends_on:
       redis:
         condition: service_healthy
+    networks:
+      - default
+      - monitoring
 
   redis:
     image: redis:7-alpine
@@ -27,6 +30,13 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    
 
 volumes:
   redis_data:
+
+networks:
+  default:
+  monitoring:
+    external: true
+    name: gsmc-monitoring
