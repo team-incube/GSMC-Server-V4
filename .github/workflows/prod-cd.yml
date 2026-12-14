@@ -64,6 +64,9 @@ jobs:
             git fetch --quiet origin "$DEPLOY_SHA"
             git checkout --quiet --detach "$DEPLOY_SHA"
 
+            sudo docker network inspect gsmc-monitoring >/dev/null 2>&1 ||
+            sudo docker network create gsmc-monitoring
+
             # 교체에 실패하면 되돌릴 수 있도록 현재 실행 중인 backend 이미지를 보존한다.
             if sudo docker inspect gsmc-server > /dev/null 2>&1; then
               sudo docker image tag "$(sudo docker inspect --format '{{.Image}}' gsmc-server)" gsmc-server:previous
