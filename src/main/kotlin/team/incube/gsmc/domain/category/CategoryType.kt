@@ -31,6 +31,12 @@ package team.incube.gsmc.domain.category
  * [team.incube.gsmc.domain.score.Score.submittedCategoryType]에 별도로 보존된다. `TOEIC_ACADEMY`는
  * 참여 승인 시 TOEIC 인정점수에 가산되는 보너스로만 반영되며 총점에 독립적으로 집계되지 않는다
  * ([team.incube.gsmc.domain.score.ScoreAggregator]).
+ *
+ * `JLPT` 원점수(급수+총점)의 TOEIC 환산은 서버가 아닌 클라이언트가 수행한다(#365) — 클라이언트가 급수별
+ * 환산표로 계산한 TOEIC 환산점수를 일반 TOEIC 제출과 동일한 경로로 보내고, 서버는 그 값을 TOEIC과
+ * 구분 없이 그대로 받아들인다. 따라서 원본 급수·원점수는 서버에 저장되지 않으며 첨부 증빙자료로만 확인할
+ * 수 있다. 환산표의 공인 여부·JPT 적용 여부·TOEIC/JPT/JLPT 중복 제출 시 인정 정책은 아직 확정되지
+ * 않았다 — 자세한 내용은 이슈(#365)와 team-incube/GSMC-Client-V4#187을 참고한다.
  */
 enum class CategoryType {
     CERTIFICATE,
