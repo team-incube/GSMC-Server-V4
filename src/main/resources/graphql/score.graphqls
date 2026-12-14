@@ -35,7 +35,10 @@ type ScoreCategoryGroup {
     categoryType: CategoryType!
     categoryEnglishName: String!
     categoryKoreanName: String!
+    """승인된 점수만 반영한 인정 점수입니다. status 인자와 관계없이 같습니다."""
     recognizedScore: Int!
+    """심사중 점수까지 포함한 예상 인정 점수입니다. 반려된 점수만 빼고 recognizedScore와 같은 규칙(만점·가중치·가산점)으로 계산하며, status 인자와 관계없이 같습니다. 카테고리별 합은 myTotalScore(includeApprovedOnly: false)와 같습니다."""
+    expectedScore: Int!
     """해당 카테고리의 점수 목록입니다. 결과가 없으면 빈 배열입니다."""
     scores: [Score!]!
 }
