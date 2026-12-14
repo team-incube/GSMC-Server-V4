@@ -5,8 +5,11 @@ import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import team.incube.gsmc.domain.category.CategoryType
 import team.incube.gsmc.domain.score.MemberPendingScore
 import team.incube.gsmc.domain.score.RejectedScoreCaseSearchResult
+import team.incube.gsmc.domain.score.ScoreCategoryGroup
+import team.incube.gsmc.domain.score.ScoreStatus
 import team.incube.gsmc.domain.score.SearchRejectedScoresQuery
 import team.incube.gsmc.domain.score.port.`in`.AppendMyScoreOnlyUseCase
 import team.incube.gsmc.domain.score.port.`in`.AppendMyScoreWithFileUseCase
@@ -34,11 +37,12 @@ class ScoreWebAdapterTest :
     BehaviorSpec({
         val useCase = mockk<FetchMemberPendingScoresUseCase>()
         val rejectedUseCase = mockk<FetchRejectedScoreCasesUseCase>()
+        val myScoresByCategoryUseCase = mockk<FetchMyScoresByCategoryUseCase>()
         val adapter =
             ScoreWebAdapter(
                 mockk<FetchMyScoresUseCase>(),
                 mockk<FetchScoreUseCase>(),
-                mockk<FetchMyScoresByCategoryUseCase>(),
+                myScoresByCategoryUseCase,
                 mockk<FetchScoresByCategoryUseCase>(),
                 mockk<FetchMyTotalScoreUseCase>(),
                 mockk<FetchTotalScoreUseCase>(),
@@ -65,6 +69,29 @@ class ScoreWebAdapterTest :
                 every { useCase.execute(listOf(1L)) } returns expected
                 adapter.memberPendingScores(listOf(1L)) shouldBe expected
                 verify(exactly = 1) { useCase.execute(listOf(1L)) }
+            }
+        }
+
+        Given("내 카테고리별 점수 쿼리를 호출하면") {
+            Then("status를 유스케이스에 전달하고 인정 점수와 예상 점수를 그대로 반환한다") {
+                val expected =
+                    listOf(
+                        ScoreCategoryGroup(
+                            categoryType = CategoryType.AWARD,
+                            categoryEnglishName = "Award",
+                            categoryKoreanName = "수상경력",
+                            recognizedScore = 2,
+                            expectedScore = 4,
+                            scores = emptyList(),
+                        ),
+                    )
+                every { myScoresByCategoryUseCase.execute(ScoreStatus.PENDING) } returns expected
+
+                val result = adapter.myScoresByCategory(ScoreStatus.PENDING)
+
+                result shouldBe expected
+                result.single().expectedScore shouldBe 4
+                verify(exactly = 1) { myScoresByCategoryUseCase.execute(ScoreStatus.PENDING) }
             }
         }
 
