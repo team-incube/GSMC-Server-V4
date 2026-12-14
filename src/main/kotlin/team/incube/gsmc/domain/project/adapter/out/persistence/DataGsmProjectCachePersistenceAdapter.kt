@@ -195,7 +195,7 @@ class DataGsmProjectCachePersistenceAdapter(
 
     private companion object {
         const val CACHE_KEY = "dg-project:v2:active-all"
-        const val CACHE_TTL_HOURS = 24L
+        const val CACHE_TTL_HOURS = 1L
         val CACHE_TTL_MILLIS = TimeUnit.HOURS.toMillis(CACHE_TTL_HOURS)
         const val PARTICIPANT_INDEX_ACTIVE_KEY = "dg-project:v2:participant-index:active"
         const val INVALIDATION_VERSION_KEY = "dg-project:v2:invalidation-version"
