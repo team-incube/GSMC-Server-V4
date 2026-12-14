@@ -186,6 +186,24 @@ class AppendScoreSupportTest :
                 }
             }
 
+            When("JLPT 급수+원점수를 클라이언트가 환산표로 TOEIC 환산점수로 바꿔 제출하면 (결정: #365, 서버는 환산하지 않는다)") {
+                Then("findCategoryOrThrow로 캐노니컬 매핑된 TOEIC 카테고리와 동일한 유효 범위·계산으로 처리한다") {
+                    val cat =
+                        category(
+                            EvidenceType.FILE,
+                            ScoreCalculationType.SCORE_BASED,
+                            categoryType = CategoryType.TOEIC,
+                            categoryMaximumValue = 10,
+                            conversionDivisor = 100,
+                        )
+
+                    // N1 만점(180점)의 환산표 상 TOEIC 환산점수
+                    support.parseScoreValue("990", cat) shouldBe 10
+                    // N1 100점(턱걸이)의 환산표 상 TOEIC 환산점수
+                    support.parseScoreValue("785", cat) shouldBe 8
+                }
+            }
+
             When("교과성적처럼 등급 역매핑 카테고리에 등급이 주어지면") {
                 Then("(categoryMaximumValue+1)-등급으로 변환한다") {
                     val cat =
