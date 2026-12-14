@@ -181,9 +181,9 @@ class DataGsmProjectCachePersistenceAdapterTest :
                         },
                         "",
                         "full-json",
-                        TimeUnit.HOURS.toMillis(24).toString(),
+                        TimeUnit.HOURS.toMillis(1).toString(),
                         any(),
-                        (TimeUnit.HOURS.toMillis(24) - 1_000).toString(),
+                        (TimeUnit.HOURS.toMillis(1) - 1_000).toString(),
                     )
                 }
             }
@@ -247,9 +247,9 @@ class DataGsmProjectCachePersistenceAdapterTest :
                         },
                         "previous-version",
                         "full-json",
-                        TimeUnit.HOURS.toMillis(24).toString(),
+                        TimeUnit.HOURS.toMillis(1).toString(),
                         any(),
-                        (TimeUnit.HOURS.toMillis(24) - 1_000).toString(),
+                        (TimeUnit.HOURS.toMillis(1) - 1_000).toString(),
                     )
                 }
             }
