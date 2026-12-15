@@ -119,6 +119,28 @@ class FetchMyScoresByCategoryServiceTest :
             }
         }
 
+        Given("심사중인 점수가 있는 카테고리를 조회할 때") {
+            When("status 없이 조회하면") {
+                Then("recognizedScore는 승인된 점수만, expectedScore는 반려만 빼고 계산한다") {
+                    val scores =
+                        listOf(
+                            scoreOf(ScoreStatus.APPROVED, CategoryType.AWARD),
+                            scoreOf(ScoreStatus.PENDING, CategoryType.AWARD),
+                            scoreOf(ScoreStatus.PENDING, CategoryType.AWARD),
+                            scoreOf(ScoreStatus.REJECTED, CategoryType.AWARD),
+                        )
+                    every { memberUtil.getCurrentUserId() } returns 1L
+                    every { memberPersistencePort.findByUserId(1L) } returns userOf()
+                    every { scorePersistencePort.findAllByUserId(1L) } returns scores
+
+                    val group = service.execute(null).single()
+
+                    group.recognizedScore shouldBe 1
+                    group.expectedScore shouldBe 3
+                }
+            }
+        }
+
         Given("내 카테고리별 점수를 조회할 때") {
             When("회원이 존재하지 않으면") {
                 Then("GsmcException(ErrorCode.USER_NOT_FOUND) 발생") {
