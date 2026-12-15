@@ -26,6 +26,7 @@ object ScoreAggregator {
     ): List<ScoreCategoryGroup> {
         val excludedCategoryTypes = excludedCategoryTypesFor(userGrade)
         val approvedByCategory = allScores.filter { it.scoreStatus == ScoreStatus.APPROVED }.groupBy { it.category }
+        val expectedByCategory = countedScores(allScores, includeApprovedOnly = false).groupBy { it.category }
         val displayScores = if (statusFilter != null) allScores.filter { it.scoreStatus == statusFilter } else allScores
         val displayByCategory = displayScores.groupBy { it.category }
 
@@ -34,16 +35,17 @@ object ScoreAggregator {
         return categories
             .filterNot { it.categoryType in excludedCategoryTypes }
             .map { category ->
-                val recognized =
-                    ScoreCalculatorRegistry
-                        .resolve(
-                            category.categoryType,
-                        ).recognizedScore(approvedByCategory, category)
+                val calculator = ScoreCalculatorRegistry.resolve(category.categoryType)
+                val recognized = calculator.recognizedScore(approvedByCategory, category)
+                // totalScoreOf(includeApprovedOnly = false)와 합이 맞도록, 반려된 점수만 있는 카테고리는 0점이다
+                val expected =
+                    if (category in expectedByCategory) calculator.recognizedScore(expectedByCategory, category) else 0
                 ScoreCategoryGroup(
                     categoryType = category.categoryType,
                     categoryEnglishName = category.categoryEnglishName,
                     categoryKoreanName = category.categoryKoreanName,
                     recognizedScore = recognized,
+                    expectedScore = expected,
                     scores = displayByCategory[category].orEmpty(),
                 )
             }
