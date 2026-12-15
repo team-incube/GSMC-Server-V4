@@ -5,7 +5,7 @@ plugins {
     kotlin("kapt") version "2.5.0"
     id("org.springframework.boot") version "4.1.2"
     id("io.spring.dependency-management") version "1.1.7"
-    id("org.jlleitschuh.gradle.ktlint") version "14.2.0"
+    id("org.jlleitschuh.gradle.ktlint") version "15.0.1"
     id("jacoco")
     id("org.sonarqube") version "7.6.0.18749"
 }
