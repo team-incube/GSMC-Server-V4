@@ -214,6 +214,54 @@ class LoginServiceTest :
                     verify(exactly = 1) { userEventPublisherPort.publishCohortChanged(emptySet()) }
                 }
             }
+
+            When("신규 교사가 로그인했는데 OAuth 응답에 실제 이름이 있으면") {
+                Then("이메일이 아닌 실제 이름을 이름으로 사용해 저장한다") {
+                    // 25자를 넘는 이메일이어도 실제 이름이 있으면 user_name(VARCHAR 25) 제약과 무관하다.
+                    val longTeacherEmail = "a-very-long-teacher-email-address@gsm.hs.kr"
+                    val teacherName = "김선생"
+                    val savedUser =
+                        User(
+                            userId = 3,
+                            userName = teacherName,
+                            userEmail = longTeacherEmail,
+                            userGrade = null,
+                            userClassNumber = null,
+                            userNumber = null,
+                            userRole = UserRole.TEACHER,
+                        )
+                    val userSlot = slot<User>()
+
+                    everySuccessfulTransaction()
+                    everyOAuthLogin(
+                        oAuthUserInfo =
+                            OAuthUserInfo(
+                                email = longTeacherEmail,
+                                isStudent = false,
+                                name = teacherName,
+                                grade = null,
+                                classNum = null,
+                                number = null,
+                            ),
+                    )
+                    every { userPersistencePort.findByEmail(longTeacherEmail) } returns null
+                    every { userPersistencePort.save(capture(userSlot)) } returns savedUser
+                    every { authTokenPort.generateAccessToken(savedUser.userId, savedUser.userRole) } returns
+                        "access-token"
+                    every { authTokenPort.generateRefreshToken(savedUser.userId) } returns "refresh-token"
+                    every { authTokenPort.accessTokenExpiresIn } returns 3600
+                    every { authTokenPort.refreshTokenExpiresIn } returns 7200
+                    every { refreshTokenPersistencePort.save(savedUser.userId, "refresh-token") } just runs
+
+                    loginService.execute(
+                        code = "code",
+                        state = "state",
+                        redirectUri = "https://client.example.com/callback",
+                    )
+
+                    userSlot.captured.userName shouldBe teacherName
+                }
+            }
         }
 
         Given("계정 역할과 redirectUri 도메인이 맞지 않을 때") {
