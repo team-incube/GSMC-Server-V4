@@ -3,6 +3,9 @@ object Libs {
     const val THE_SDK = "com.github.themoment-team:the-sdk:1.5"
     const val DATAGSM_OAUTH_SDK = "com.github.themoment-team:datagsm-oauth-sdk-java:1.6.0"
 
+    // HTTP Client
+    const val OKHTTP = "com.squareup.okhttp3:okhttp:4.12.0"
+
     // Spring Boot
     const val SPRING_BOOT_JPA = "org.springframework.boot:spring-boot-starter-data-jpa"
     const val SPRING_BOOT_REDIS = "org.springframework.boot:spring-boot-starter-data-redis"
@@ -55,5 +58,6 @@ object Libs {
     const val SPRING_BOOT_TESTCONTAINERS = "org.springframework.boot:spring-boot-testcontainers"
     const val TESTCONTAINERS_MYSQL = "org.testcontainers:testcontainers-mysql"
     const val TESTCONTAINERS_JUNIT = "org.testcontainers:testcontainers-junit-jupiter"
+    const val OKHTTP_MOCKWEBSERVER = "com.squareup.okhttp3:mockwebserver:4.12.0"
     const val JUNIT_PLATFORM_LAUNCHER = "org.junit.platform:junit-platform-launcher"
 }

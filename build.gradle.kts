@@ -27,6 +27,7 @@ repositories {
 dependencies {
     implementation(Libs.THE_SDK)
     implementation(Libs.DATAGSM_OAUTH_SDK)
+    implementation(Libs.OKHTTP)
     implementation(Libs.JJWT_API)
     runtimeOnly(Libs.JJWT_IMPL)
     runtimeOnly(Libs.JJWT_JACKSON)
@@ -66,6 +67,7 @@ dependencies {
     testImplementation(Libs.SPRING_BOOT_TESTCONTAINERS)
     testImplementation(Libs.TESTCONTAINERS_MYSQL)
     testImplementation(Libs.TESTCONTAINERS_JUNIT)
+    testImplementation(Libs.OKHTTP_MOCKWEBSERVER)
     testCompileOnly(Libs.LOMBOK)
     kaptTest(Libs.LOMBOK)
 
