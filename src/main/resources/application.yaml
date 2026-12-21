@@ -102,6 +102,9 @@ sdk:
       - "/graphql/**"
       - "/api/alerts/stream"
       - "/api/events/datagsm/projects"
+      # OAuth code/state, Access/Refresh 토큰이 Request/Response Body에 그대로 담겨 있어
+      # 평문 로깅 대상에서 제외한다.
+      - "/api/auth/**"
   response:
     enabled: false
   swagger:
