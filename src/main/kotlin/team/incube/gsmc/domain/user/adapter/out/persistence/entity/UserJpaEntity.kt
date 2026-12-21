@@ -37,8 +37,8 @@ class UserJpaEntity(
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "user_id", nullable = false)
     val userId: Long = 0,
-    /** 사용자 이름 */
-    @Column(name = "user_name", nullable = false, length = 25)
+    /** 사용자 이름. 교사는 DataGSM이 이름을 내려주지 않는 드문 경우 이메일로 대체되므로 user_email과 길이를 맞춘다 */
+    @Column(name = "user_name", nullable = false, length = 100)
     val userName: String,
     /** 학교 이메일 — gsm.hs.kr 도메인만 허용, 중복 불가 */
     @field:Pattern(
