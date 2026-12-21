@@ -117,6 +117,8 @@ security:
     client-id: ${OAUTH_CLIENT_ID}
     client-secret: ${OAUTH_CLIENT_SECRET}
     admin-origins: ${GSMC_ADMIN_ORIGINS}
+    connect-timeout: ${OAUTH_CONNECT_TIMEOUT:3s}
+    read-timeout: ${OAUTH_READ_TIMEOUT:5s}
   jwt:
     secret: ${JWT_SECRET}
     access-token-expiry: 3600
