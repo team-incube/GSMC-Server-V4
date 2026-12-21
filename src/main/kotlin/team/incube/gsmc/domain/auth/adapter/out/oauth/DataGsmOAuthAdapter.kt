@@ -88,12 +88,13 @@ class DataGsmOAuthAdapter(
 
         val isStudent = userInfo.objectType == AccountObjectType.STUDENT
         val student = if (isStudent) userInfo.student else null
+        // 최상위 name 필드는 없고, 학생은 student.name, 교사는 teacher.name으로 내려온다
+        val name = student?.name ?: userInfo.teacher?.name
 
         return OAuthUserInfo(
             email = userInfo.email,
             isStudent = isStudent,
-            // DataGSM SDK UserInfo에는 최상위 name 필드가 없어 교사는 항상 null
-            name = student?.name,
+            name = name,
             grade = student?.grade,
             classNum = student?.classNum,
             number = student?.number,

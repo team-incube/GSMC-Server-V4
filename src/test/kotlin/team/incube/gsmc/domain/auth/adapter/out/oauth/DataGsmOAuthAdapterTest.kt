@@ -13,6 +13,7 @@ import team.themoment.datagsm.sdk.oauth.DataGsmOAuthClient
 import team.themoment.datagsm.sdk.oauth.model.AccountObjectType
 import team.themoment.datagsm.sdk.oauth.model.AuthorizationUrlBuilder
 import team.themoment.datagsm.sdk.oauth.model.Student
+import team.themoment.datagsm.sdk.oauth.model.Teacher
 import team.themoment.datagsm.sdk.oauth.model.TokenResponse
 import team.themoment.datagsm.sdk.oauth.model.UserInfo
 
@@ -111,21 +112,39 @@ class DataGsmOAuthAdapterTest :
             }
 
             When("교사 계정이면") {
-                Then("isStudent가 false이고 학적 정보는 모두 null이다") {
+                Then("isStudent가 false이고 teacher.name을 이름으로, 학적 정보는 모두 null이다") {
+                    val teacher = Teacher().apply { name = "김선생" }
                     val userInfo =
                         UserInfo().apply {
                             email = "teacher@gsm.hs.kr"
                             objectType = AccountObjectType.TEACHER
+                            this.teacher = teacher
                         }
                     every { client.getUserInfo("teacher-token") } returns userInfo
 
                     val result = adapter.getUserInfo("teacher-token")
 
                     result.isStudent shouldBe false
-                    result.name.shouldBeNull()
+                    result.name shouldBe "김선생"
                     result.grade.shouldBeNull()
                     result.classNum.shouldBeNull()
                     result.number.shouldBeNull()
+                }
+            }
+
+            When("교사 계정인데 teacher 정보가 비어 있으면") {
+                Then("이름이 null이다") {
+                    val userInfo =
+                        UserInfo().apply {
+                            email = "teacher2@gsm.hs.kr"
+                            objectType = AccountObjectType.TEACHER
+                        }
+                    every { client.getUserInfo("teacher-token-2") } returns userInfo
+
+                    val result = adapter.getUserInfo("teacher-token-2")
+
+                    result.isStudent shouldBe false
+                    result.name.shouldBeNull()
                 }
             }
 
