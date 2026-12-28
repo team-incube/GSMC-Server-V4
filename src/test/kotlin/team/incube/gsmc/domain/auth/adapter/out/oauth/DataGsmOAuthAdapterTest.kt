@@ -169,5 +169,23 @@ class DataGsmOAuthAdapterTest :
                 adapter.isAdminRedirectUri("https://admin.example.com:8443/callback") shouldBe false
                 adapter.isAdminRedirectUri("not a uri") shouldBe false
             }
+
+            Then("GSMC_ADMIN_ORIGINS에 경로가 섞여 설정되면 정상 교사용 origin도 매칭에 실패한다") {
+                // 운영 설정 실수 재현: origin이 아니라 콜백 URL 전체를 넣은 경우
+                val misconfigured =
+                    DataGsmOAuthAdapter(
+                        client,
+                        OAuthProperties("id", "secret", listOf("https://admin.gsmc.io.kr/callback")),
+                    )
+                misconfigured.isAdminRedirectUri("https://admin.gsmc.io.kr/callback") shouldBe false
+
+                // 올바른 설정: origin만 등록
+                val configured =
+                    DataGsmOAuthAdapter(
+                        client,
+                        OAuthProperties("id", "secret", listOf("https://admin.gsmc.io.kr")),
+                    )
+                configured.isAdminRedirectUri("https://admin.gsmc.io.kr/callback") shouldBe true
+            }
         }
     })

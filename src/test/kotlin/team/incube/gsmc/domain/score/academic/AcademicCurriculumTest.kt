@@ -37,6 +37,17 @@ class AcademicCurriculumTest :
                 }
             }
 
+            When("1학년 2학기면") {
+                Then("사물 인터넷과 센서 제어는 모든 학과에 나오고 가전 기기 과목은 스마트IoT과에만 나온다") {
+                    Department.entries.forEach { department ->
+                        names(1, 2, department) shouldContain "사물 인터넷과 센서 제어"
+                    }
+                    names(1, 2, Department.SMART_IOT) shouldContain "가전 기기 시스템 소프트웨어 개발"
+                    names(1, 2, Department.SOFTWARE) shouldNotContain "가전 기기 시스템 소프트웨어 개발"
+                    names(1, 2, Department.AI) shouldNotContain "가전 기기 시스템 소프트웨어 개발"
+                }
+            }
+
             When("석차등급이 없는 3단계 과목은") {
                 Then("목록에서 빠져 있다") {
                     names(1, 1, Department.SOFTWARE) shouldNotContain "스포츠문화"
