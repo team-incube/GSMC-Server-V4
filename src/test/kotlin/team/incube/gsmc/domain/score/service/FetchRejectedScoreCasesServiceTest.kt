@@ -54,7 +54,7 @@ class FetchRejectedScoreCasesServiceTest :
                         calculationType = ScoreCalculationType.SCORE_BASED,
                     ),
                 evidence = null,
-                file = null,
+                files = emptyList(),
                 scoreStatus = ScoreStatus.REJECTED,
                 activityName = "활동",
                 scoreValue = null,

@@ -257,7 +257,7 @@ class AppendScoreSupportTest :
                 userId = userId,
                 category = cat,
                 evidence = null,
-                file = null,
+                files = emptyList(),
                 scoreStatus = status,
                 activityName = null,
                 scoreValue = 100,

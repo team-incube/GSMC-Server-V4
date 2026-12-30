@@ -47,7 +47,7 @@ class FetchScoresByDgProjectIdServiceTest :
                 userId = userId,
                 category = category,
                 evidence = null,
-                file = null,
+                files = emptyList(),
                 scoreStatus = ScoreStatus.PENDING,
                 activityName = "DataGSM 프로젝트",
                 scoreValue = null,

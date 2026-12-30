@@ -61,7 +61,7 @@ class AppendMyScoreOnlyServiceTest :
                             userId = userId,
                             category = category,
                             evidence = null,
-                            file = null,
+                            files = emptyList(),
                             scoreStatus = ScoreStatus.PENDING,
                             activityName = null,
                             scoreValue = null,

@@ -64,7 +64,7 @@ class RemoveScoreServiceTest :
                         calculationType = ScoreCalculationType.COUNT_BASED,
                     ),
                 evidence = null,
-                file = file,
+                files = listOfNotNull(file),
                 scoreStatus = ScoreStatus.APPROVED,
                 activityName = "수상 내역",
                 scoreValue = null,
@@ -105,6 +105,25 @@ class RemoveScoreServiceTest :
                     result shouldBe true
                     verify(exactly = 1) { filePersistencePort.unlinkFromScore(15L) }
                     verify(exactly = 1) { alertPersistencePort.unlinkAllByScoreId(1L) }
+                    verify(exactly = 1) { scorePersistencePort.deleteById(1L) }
+                }
+            }
+
+            When("첨부 파일이 여러 개인 점수를 삭제하면") {
+                Then("모든 파일의 점수 연결을 해제한 뒤 삭제한다") {
+                    val first = File(15L, 10L, "https://example.com/15", "cert.png", "stored-15.png")
+                    val second = File(16L, 10L, "https://example.com/16", "cert2.png", "stored-16.png")
+                    every { memberUtil.getCurrentUserRole() } returns UserRole.TEACHER
+                    every { scorePersistencePort.findById(1L) } returns
+                        approvedScore().copy(files = listOf(first, second))
+                    every { filePersistencePort.unlinkFromScore(any()) } just runs
+                    every { alertPersistencePort.unlinkAllByScoreId(1L) } just runs
+                    every { scorePersistencePort.deleteById(1L) } just runs
+
+                    service.execute(1L) shouldBe true
+
+                    verify(exactly = 1) { filePersistencePort.unlinkFromScore(15L) }
+                    verify(exactly = 1) { filePersistencePort.unlinkFromScore(16L) }
                     verify(exactly = 1) { scorePersistencePort.deleteById(1L) }
                 }
             }

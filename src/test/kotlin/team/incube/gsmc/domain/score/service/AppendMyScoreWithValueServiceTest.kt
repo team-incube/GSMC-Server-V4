@@ -92,7 +92,7 @@ class AppendMyScoreWithValueServiceTest :
                 userId = userId,
                 category = cat,
                 evidence = null,
-                file = null,
+                files = emptyList(),
                 scoreStatus = ScoreStatus.REJECTED,
                 activityName = null,
                 scoreValue = null,

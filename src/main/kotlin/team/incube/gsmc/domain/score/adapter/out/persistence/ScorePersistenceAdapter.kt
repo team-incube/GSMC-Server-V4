@@ -125,14 +125,14 @@ class ScorePersistenceAdapter(
                 .where(scoreJpaEntity.scoreId.eq(scoreId))
                 .fetchOne() ?: return null
 
-        return entity.toDomain(findFileByScoreId(scoreId), findEvidenceFiles(entity))
+        return entity.toDomain(findFilesByScoreId(scoreId), findEvidenceFiles(entity))
     }
 
     override fun findByIdForUpdate(scoreId: Long): Score? {
         val entity = scoreJpaRepository.findByIdForUpdate(scoreId) ?: return null
         // 같은 트랜잭션에서 먼저 읽어 둔 엔티티면 락 쿼리가 옛 상태를 그대로 돌려주므로, 락을 잡은 뒤 다시 읽는다
         entityManager.refresh(entity)
-        return entity.toDomain(findFileByScoreId(scoreId), findEvidenceFiles(entity))
+        return entity.toDomain(findFilesByScoreId(scoreId), findEvidenceFiles(entity))
     }
 
     override fun findAllByUserId(userId: Long): List<Score> = findAllByUserIdIn(listOf(userId))
@@ -286,7 +286,7 @@ class ScorePersistenceAdapter(
                     statusPredicate,
                 ).fetchFirst() ?: return null
 
-        return entity.toDomain(findFileByScoreId(entity.scoreId), findEvidenceFiles(entity))
+        return entity.toDomain(findFilesByScoreId(entity.scoreId), findEvidenceFiles(entity))
     }
 
     override fun findByUserIdAndDgProjectId(
@@ -308,7 +308,7 @@ class ScorePersistenceAdapter(
                 ).orderBy(projectScorePriority.asc(), scoreJpaEntity.updatedAt.desc(), scoreJpaEntity.scoreId.desc())
                 .fetchFirst() ?: return null
 
-        return entity.toDomain(findFileByScoreId(entity.scoreId), findEvidenceFiles(entity))
+        return entity.toDomain(findFilesByScoreId(entity.scoreId), findEvidenceFiles(entity))
     }
 
     override fun findAllByDgProjectId(dgProjectId: Long): List<Score> {
@@ -345,7 +345,7 @@ class ScorePersistenceAdapter(
                     scoreJpaEntity.project.projectId.eq(projectId),
                 ).fetchFirst() ?: return null
 
-        return entity.toDomain(findFileByScoreId(entity.scoreId), findEvidenceFiles(entity))
+        return entity.toDomain(findFilesByScoreId(entity.scoreId), findEvidenceFiles(entity))
     }
 
     override fun save(score: Score): Score {
@@ -440,13 +440,14 @@ class ScorePersistenceAdapter(
             .execute()
     }
 
-    /** `uk_file_score`가 점수당 파일을 1건으로 강제하므로 결과는 항상 0건 또는 1건이다. */
-    private fun findFileByScoreId(scoreId: Long) =
+    /** 점수에 직접 첨부된 파일을 파일 ID 오름차순으로 조회한다. */
+    private fun findFilesByScoreId(scoreId: Long): List<File> =
         queryFactory
             .selectFrom(fileJpaEntity)
             .where(fileJpaEntity.score.scoreId.eq(scoreId))
-            .fetchOne()
-            ?.toDomain()
+            .orderBy(fileJpaEntity.fileId.asc())
+            .fetch()
+            .map { it.toDomain() }
 
     private fun findEvidenceFiles(entity: ScoreJpaEntity): List<File> =
         entity.evidence
@@ -464,13 +465,14 @@ class ScorePersistenceAdapter(
                 .join(fileJpaEntity.score)
                 .fetchJoin()
                 .where(fileJpaEntity.score.scoreId.`in`(entities.map { it.scoreId }))
+                .orderBy(fileJpaEntity.fileId.asc())
                 .fetch()
-                .groupBy { it.score!!.scoreId }
+                .groupBy({ it.score!!.scoreId }, { it.toDomain() })
         val evidenceFilesByEvidenceId = findEvidenceFilesByEvidenceId(entities)
 
         return entities.map { entity ->
             entity.toDomain(
-                filesByScoreId[entity.scoreId]?.firstOrNull()?.toDomain(),
+                filesByScoreId[entity.scoreId].orEmpty(),
                 entity.evidence?.let { evidenceFilesByEvidenceId[it.evidenceId] }.orEmpty(),
             )
         }

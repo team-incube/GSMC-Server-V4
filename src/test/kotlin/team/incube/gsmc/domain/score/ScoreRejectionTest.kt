@@ -29,7 +29,7 @@ class ScoreRejectionTest :
                         calculationType = ScoreCalculationType.SCORE_BASED,
                     ),
                 evidence = null,
-                file = null,
+                files = emptyList(),
                 scoreStatus = ScoreStatus.PENDING,
                 activityName = "어학 시험",
                 scoreValue = 800,

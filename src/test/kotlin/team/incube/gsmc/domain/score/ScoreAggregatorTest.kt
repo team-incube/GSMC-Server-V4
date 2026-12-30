@@ -49,7 +49,7 @@ class ScoreAggregatorTest :
             userId = userId,
             category = category,
             evidence = null,
-            file = null,
+            files = emptyList(),
             scoreStatus = status,
             activityName = null,
             scoreValue = scoreValue,

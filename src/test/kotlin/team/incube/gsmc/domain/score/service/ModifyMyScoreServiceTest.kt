@@ -27,6 +27,7 @@ import team.incube.gsmc.domain.score.port.out.ScorePersistencePort
 import team.incube.gsmc.domain.score.port.out.ScoreTotalCacheInvalidationPort
 import team.incube.gsmc.domain.score.service.support.ActivityPeriodValidator
 import team.incube.gsmc.domain.score.service.support.AppendScoreSupport
+import team.incube.gsmc.domain.score.service.support.ScoreFileLinkSupport
 import team.incube.gsmc.domain.user.User
 import team.incube.gsmc.domain.user.UserRole
 import team.incube.gsmc.global.exception.ErrorCode
@@ -47,7 +48,7 @@ class ModifyMyScoreServiceTest :
             ModifyMyScoreService(
                 appendScoreSupport = appendScoreSupport,
                 scorePersistencePort = scorePersistencePort,
-                filePersistencePort = filePersistencePort,
+                scoreFileLinkSupport = ScoreFileLinkSupport(filePersistencePort, memberUtil),
                 scoreTotalCacheInvalidationPort = scoreTotalCacheInvalidationPort,
                 activityPeriodValidator = ActivityPeriodValidator(memberPersistencePort),
                 memberUtil = memberUtil,
@@ -117,7 +118,7 @@ class ModifyMyScoreServiceTest :
             userId = ownerId,
             category = category,
             evidence = null,
-            file = file,
+            files = listOfNotNull(file),
             scoreStatus = status,
             activityName = "기존 활동명",
             scoreValue = 500,
@@ -239,10 +240,15 @@ class ModifyMyScoreServiceTest :
                     every { scorePersistencePort.findByIdForUpdate(scoreId) } returns score(cat)
 
                     val exception =
-                        shouldThrow<GsmcException> { service.execute(scoreId, ModifyMyScoreCommand(fileId = 20L)) }
+                        shouldThrow<GsmcException> {
+                            service.execute(
+                                scoreId,
+                                ModifyMyScoreCommand(fileIds = listOf(20L)),
+                            )
+                        }
 
                     exception.errorCode shouldBe ErrorCode.INVALID_CATEGORY_TYPE
-                    verify(exactly = 0) { filePersistencePort.findById(any()) }
+                    verify(exactly = 0) { filePersistencePort.findAllByIdIn(any()) }
                     verifyNothingChanged()
                 }
             }
@@ -352,12 +358,12 @@ class ModifyMyScoreServiceTest :
             When("본인의 미연결 파일을 입력하면") {
                 Then("이전 파일은 연결만 해제하고 새 파일을 연결한다") {
                     every { scorePersistencePort.findByIdForUpdate(scoreId) } returns score(cat, file = file(15L))
-                    every { filePersistencePort.findById(20L) } returns file(20L)
+                    every { filePersistencePort.findAllByIdIn(listOf(20L)) } returns listOf(file(20L))
                     every { filePersistencePort.unlinkFromScore(15L) } just runs
                     every { filePersistencePort.linkToScore(20L, scoreId) } just runs
                     val savedSlot = stubSave()
 
-                    val result = service.execute(scoreId, ModifyMyScoreCommand(fileId = 20L))
+                    val result = service.execute(scoreId, ModifyMyScoreCommand(fileIds = listOf(20L)))
 
                     verify(exactly = 1) { filePersistencePort.unlinkFromScore(15L) }
                     verify(exactly = 1) { filePersistencePort.linkToScore(20L, scoreId) }
@@ -374,14 +380,59 @@ class ModifyMyScoreServiceTest :
             When("기존 파일이 없던 점수에 파일을 입력하면") {
                 Then("unlink 없이 새 파일만 연결한다") {
                     every { scorePersistencePort.findByIdForUpdate(scoreId) } returns score(cat, file = null)
-                    every { filePersistencePort.findById(20L) } returns file(20L)
+                    every { filePersistencePort.findAllByIdIn(listOf(20L)) } returns listOf(file(20L))
                     every { filePersistencePort.linkToScore(20L, scoreId) } just runs
                     stubSave()
 
-                    service.execute(scoreId, ModifyMyScoreCommand(fileId = 20L))
+                    service.execute(scoreId, ModifyMyScoreCommand(fileIds = listOf(20L)))
 
                     verify(exactly = 0) { filePersistencePort.unlinkFromScore(any()) }
                     verify(exactly = 1) { filePersistencePort.linkToScore(20L, scoreId) }
+                }
+            }
+        }
+
+        Given("파일 여러 개가 연결된 점수의 파일 목록을 교체할 때") {
+            When("일부를 빼고 새 파일을 더하면") {
+                Then("빠진 파일만 연결을 해제하고 새 파일만 연결한다") {
+                    val cat = category(ScoreCalculationType.COUNT_BASED)
+                    every { scorePersistencePort.findByIdForUpdate(scoreId) } returns
+                        score(cat).copy(
+                            files =
+                                listOf(
+                                    file(15L, linkedScoreId = scoreId),
+                                    file(16L, linkedScoreId = scoreId),
+                                ),
+                        )
+                    every { filePersistencePort.findAllByIdIn(listOf(16L, 20L, 21L)) } returns
+                        listOf(file(16L, linkedScoreId = scoreId), file(20L), file(21L))
+                    every { filePersistencePort.unlinkFromScore(15L) } just runs
+                    every { filePersistencePort.linkToScore(any(), scoreId) } just runs
+                    stubSave()
+
+                    val result = service.execute(scoreId, ModifyMyScoreCommand(fileIds = listOf(16L, 20L, 21L)))
+
+                    verify(exactly = 1) { filePersistencePort.unlinkFromScore(15L) }
+                    verify(exactly = 0) { filePersistencePort.unlinkFromScore(16L) }
+                    verify(exactly = 1) { filePersistencePort.linkToScore(20L, scoreId) }
+                    verify(exactly = 1) { filePersistencePort.linkToScore(21L, scoreId) }
+                    verify(exactly = 0) { filePersistencePort.linkToScore(16L, any()) }
+                    verify(exactly = 0) { filePersistencePort.deleteById(any()) }
+                    result.files.map { it.fileId } shouldBe listOf(16L, 20L, 21L)
+                }
+            }
+
+            When("파일을 6개 보내면") {
+                Then("INVALID_SCORE_FILES를 반환하고 아무것도 바꾸지 않는다") {
+                    val cat = category(ScoreCalculationType.COUNT_BASED)
+                    every { scorePersistencePort.findByIdForUpdate(scoreId) } returns score(cat, file = file(15L))
+
+                    shouldThrow<GsmcException> {
+                        service.execute(scoreId, ModifyMyScoreCommand(fileIds = listOf(1L, 2L, 3L, 4L, 5L, 6L)))
+                    }.errorCode shouldBe ErrorCode.INVALID_SCORE_FILES
+
+                    verify(exactly = 0) { scorePersistencePort.save(any()) }
+                    verify(exactly = 0) { filePersistencePort.unlinkFromScore(any()) }
                 }
             }
         }
@@ -392,10 +443,11 @@ class ModifyMyScoreServiceTest :
                     val cat = category(ScoreCalculationType.COUNT_BASED)
                     every { scorePersistencePort.findByIdForUpdate(scoreId) } returns
                         score(cat, file = file(15L, linkedScoreId = scoreId))
-                    every { filePersistencePort.findById(15L) } returns file(15L, linkedScoreId = scoreId)
+                    every { filePersistencePort.findAllByIdIn(listOf(15L)) } returns
+                        listOf(file(15L, linkedScoreId = scoreId))
                     val savedSlot = stubSave()
 
-                    service.execute(scoreId, ModifyMyScoreCommand(fileId = 15L))
+                    service.execute(scoreId, ModifyMyScoreCommand(fileIds = listOf(15L)))
 
                     verify(exactly = 0) { filePersistencePort.unlinkFromScore(any()) }
                     verify(exactly = 0) { filePersistencePort.linkToScore(any(), any()) }
@@ -411,10 +463,15 @@ class ModifyMyScoreServiceTest :
             When("파일이 존재하지 않으면") {
                 Then("FILE_NOT_FOUND 예외가 발생하고 저장·연결을 하지 않는다") {
                     every { scorePersistencePort.findByIdForUpdate(scoreId) } returns score(cat, file = file(15L))
-                    every { filePersistencePort.findById(999L) } returns null
+                    every { filePersistencePort.findAllByIdIn(listOf(999L)) } returns emptyList()
 
                     val exception =
-                        shouldThrow<GsmcException> { service.execute(scoreId, ModifyMyScoreCommand(fileId = 999L)) }
+                        shouldThrow<GsmcException> {
+                            service.execute(
+                                scoreId,
+                                ModifyMyScoreCommand(fileIds = listOf(999L)),
+                            )
+                        }
 
                     exception.errorCode shouldBe ErrorCode.FILE_NOT_FOUND
                     verifyNothingChanged()
@@ -424,10 +481,15 @@ class ModifyMyScoreServiceTest :
             When("다른 사용자의 파일이면") {
                 Then("FORBIDDEN 예외가 발생하고 저장·연결을 하지 않는다") {
                     every { scorePersistencePort.findByIdForUpdate(scoreId) } returns score(cat, file = file(15L))
-                    every { filePersistencePort.findById(20L) } returns file(20L, ownerId = 999L)
+                    every { filePersistencePort.findAllByIdIn(listOf(20L)) } returns listOf(file(20L, ownerId = 999L))
 
                     val exception =
-                        shouldThrow<GsmcException> { service.execute(scoreId, ModifyMyScoreCommand(fileId = 20L)) }
+                        shouldThrow<GsmcException> {
+                            service.execute(
+                                scoreId,
+                                ModifyMyScoreCommand(fileIds = listOf(20L)),
+                            )
+                        }
 
                     exception.errorCode shouldBe ErrorCode.FORBIDDEN
                     verifyNothingChanged()
@@ -437,10 +499,16 @@ class ModifyMyScoreServiceTest :
             When("이미 다른 점수에 연결된 파일이면") {
                 Then("FILE_ALREADY_LINKED 예외가 발생하고 기존 파일을 해제하지 않는다") {
                     every { scorePersistencePort.findByIdForUpdate(scoreId) } returns score(cat, file = file(15L))
-                    every { filePersistencePort.findById(20L) } returns file(20L, linkedScoreId = 777L)
+                    every { filePersistencePort.findAllByIdIn(listOf(20L)) } returns
+                        listOf(file(20L, linkedScoreId = 777L))
 
                     val exception =
-                        shouldThrow<GsmcException> { service.execute(scoreId, ModifyMyScoreCommand(fileId = 20L)) }
+                        shouldThrow<GsmcException> {
+                            service.execute(
+                                scoreId,
+                                ModifyMyScoreCommand(fileIds = listOf(20L)),
+                            )
+                        }
 
                     exception.errorCode shouldBe ErrorCode.FILE_ALREADY_LINKED
                     verifyNothingChanged()
@@ -450,10 +518,16 @@ class ModifyMyScoreServiceTest :
             When("이미 증빙자료에 연결된 파일이면") {
                 Then("FILE_ALREADY_LINKED 예외가 발생하고 기존 파일을 해제하지 않는다") {
                     every { scorePersistencePort.findByIdForUpdate(scoreId) } returns score(cat, file = file(15L))
-                    every { filePersistencePort.findById(20L) } returns file(20L, linkedEvidenceId = 888L)
+                    every { filePersistencePort.findAllByIdIn(listOf(20L)) } returns
+                        listOf(file(20L, linkedEvidenceId = 888L))
 
                     val exception =
-                        shouldThrow<GsmcException> { service.execute(scoreId, ModifyMyScoreCommand(fileId = 20L)) }
+                        shouldThrow<GsmcException> {
+                            service.execute(
+                                scoreId,
+                                ModifyMyScoreCommand(fileIds = listOf(20L)),
+                            )
+                        }
 
                     exception.errorCode shouldBe ErrorCode.FILE_ALREADY_LINKED
                     verifyNothingChanged()
