@@ -61,6 +61,12 @@ enum class ErrorCode(
     ACTIVITY_DATE_OUT_OF_PERIOD(HttpStatus.BAD_REQUEST, "활동일이 학년별 인정 기간에 포함되지 않습니다.", "BAD_REQUEST"),
     ACTIVITY_PERIOD_UNDEFINED_GRADE(HttpStatus.BAD_REQUEST, "활동 인정 기간이 정의되지 않은 학년입니다.", "BAD_REQUEST"),
     COMPETITION_TYPE_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "대회 종류는 수상경력 항목에만 입력할 수 있습니다.", "BAD_REQUEST"),
+    INVALID_REVIEW_STATUS(
+        HttpStatus.BAD_REQUEST,
+        "심사 상태 조건에는 PENDING, APPROVED, REJECTED만 사용할 수 있습니다.",
+        "BAD_REQUEST",
+    ),
+    INVALID_SEARCH_TEXT(HttpStatus.BAD_REQUEST, "이름과 제출 내용 검색어는 100자 이하여야 합니다.", "BAD_REQUEST"),
     INVALID_SCORE_FILES(
         HttpStatus.BAD_REQUEST,
         "증빙 파일은 중복 없이 1개 이상 5개 이하로 입력해야 하며, fileId와 fileIds를 함께 보낼 수 없습니다.",
