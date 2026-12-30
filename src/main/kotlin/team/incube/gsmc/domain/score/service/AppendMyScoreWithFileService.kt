@@ -4,7 +4,6 @@ import org.springframework.transaction.annotation.Transactional
 import team.incube.gsmc.domain.category.CategoryType
 import team.incube.gsmc.domain.category.EvidenceType
 import team.incube.gsmc.domain.category.ScoreCalculationType
-import team.incube.gsmc.domain.file.port.out.FilePersistencePort
 import team.incube.gsmc.domain.score.AwardCompetitionType
 import team.incube.gsmc.domain.score.Score
 import team.incube.gsmc.domain.score.ScoreStatus
@@ -13,18 +12,20 @@ import team.incube.gsmc.domain.score.port.out.ScorePersistencePort
 import team.incube.gsmc.domain.score.port.out.ScoreTotalCacheInvalidationPort
 import team.incube.gsmc.domain.score.service.support.ActivityPeriodValidator
 import team.incube.gsmc.domain.score.service.support.AppendScoreSupport
+import team.incube.gsmc.domain.score.service.support.ScoreFileLinkSupport
 import team.incube.gsmc.global.annotation.PortDirection
 import team.incube.gsmc.global.annotation.port.Port
 import team.incube.gsmc.global.exception.ErrorCode
 import team.incube.gsmc.global.exception.GsmcException
 import team.incube.gsmc.global.util.MemberUtil
-import team.incube.gsmc.global.util.requireSelf
 import java.time.LocalDate
 
 /**
  * 파일 기반 점수 추가 유스케이스 구현 클래스입니다.
  * [AppendMyScoreWithFileUseCase]를 구현하며, 증빙 방식이 FILE인 카테고리에 대해 값과 파일을
- * 첨부해 점수를 신청한다. 값은 [team.incube.gsmc.domain.category.ScoreCalculationType]에 따라
+ * 첨부해 점수를 신청한다. 파일은 [ScoreFileLinkSupport]로 검증해 최대
+ * [team.incube.gsmc.domain.score.ScoreFiles.MAX_COUNT]개까지 연결하고, 반려된 점수를 재사용할 때 새 목록에서
+ * 빠진 기존 파일은 연결만 해제한다. 값은 [team.incube.gsmc.domain.category.ScoreCalculationType]에 따라
  * scoreValue 또는 activityName에 저장된다. JLPT/JPT처럼 TOEIC과 카테고리 행을 공유하는 제출은
  * 실제 제출된 시험 종류를 [team.incube.gsmc.domain.score.Score.submittedCategoryType]에 감사
  * 추적용으로 남긴다. 당해연도 카테고리는 활동일을 학년별 인정 기간([ActivityPeriodValidator])으로 검증한다.
@@ -35,7 +36,7 @@ import java.time.LocalDate
 class AppendMyScoreWithFileService(
     private val appendScoreSupport: AppendScoreSupport,
     private val scorePersistencePort: ScorePersistencePort,
-    private val filePersistencePort: FilePersistencePort,
+    private val scoreFileLinkSupport: ScoreFileLinkSupport,
     private val scoreTotalCacheInvalidationPort: ScoreTotalCacheInvalidationPort,
     private val activityPeriodValidator: ActivityPeriodValidator,
     private val memberUtil: MemberUtil,
@@ -44,7 +45,7 @@ class AppendMyScoreWithFileService(
     override fun execute(
         categoryType: CategoryType,
         value: String?,
-        fileId: Long,
+        fileIds: List<Long>,
         activityDate: LocalDate?,
         competitionType: AwardCompetitionType?,
     ): Score {
@@ -53,9 +54,6 @@ class AppendMyScoreWithFileService(
         if (competitionType != null && categoryType != CategoryType.AWARD) {
             throw GsmcException(ErrorCode.COMPETITION_TYPE_NOT_ALLOWED)
         }
-
-        val file = filePersistencePort.findById(fileId) ?: throw GsmcException(ErrorCode.FILE_NOT_FOUND)
-        memberUtil.requireSelf(file.userId)
 
         val scoreValue =
             if (category.calculationType ==
@@ -73,10 +71,8 @@ class AppendMyScoreWithFileService(
         val policyVersion = activityPeriodValidator.validateForUser(userId, category.categoryType, activityDate)
 
         val target = appendScoreSupport.findOrCreateScore(userId, category)
-        val oldFile = target.file
-        if (oldFile != null && oldFile.fileId != fileId) {
-            filePersistencePort.unlinkFromScore(oldFile.fileId)
-        }
+        val files = scoreFileLinkSupport.resolveFiles(fileIds, target.scoreId.takeIf { it != 0L })
+        scoreFileLinkSupport.unlinkRemoved(target.files, files)
 
         val saved =
             scorePersistencePort.save(
@@ -91,12 +87,9 @@ class AppendMyScoreWithFileService(
                     competitionType = competitionType,
                 ),
             )
-        if (oldFile?.fileId != fileId) {
-            filePersistencePort.linkToScore(fileId, saved.scoreId)
-        }
-        filePersistencePort.refreshDisplayNamesByScoreId(saved.scoreId)
+        scoreFileLinkSupport.linkAdded(saved.scoreId, target.files, files)
         scoreTotalCacheInvalidationPort.invalidate(userId)
 
-        return saved.copy(file = file)
+        return saved.copy(files = files)
     }
 }

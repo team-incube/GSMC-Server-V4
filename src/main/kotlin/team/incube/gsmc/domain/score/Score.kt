@@ -11,7 +11,7 @@ import java.time.LocalDateTime
  * 점수 요청 도메인 모델
  *
  * 인프라 의존성 없는 순수 도메인 객체로, 서비스 계층의 비즈니스 로직이 이 객체를 통해 점수 요청을 다룬다.
- * [evidence]는 증빙 자료가 필요한 카테고리에서만 연결되며, [file]은 증빙 자료 없이 파일만 첨부하는
+ * [evidence]는 증빙 자료가 필요한 카테고리에서만 연결되며, [files]는 증빙 자료 없이 파일만 첨부하는
  * 카테고리([team.incube.gsmc.domain.category.EvidenceType.FILE])에서 사용된다.
  * DB 연동이 필요한 경우 [team.incube.gsmc.domain.score.adapter.out.persistence.entity.ScoreJpaEntity]로 변환한다.
  *
@@ -19,7 +19,7 @@ import java.time.LocalDateTime
  * @param userId 점수를 요청한 사용자 ID
  * @param category 점수가 속한 카테고리
  * @param evidence 연결된 근거 자료
- * @param file 직접 첨부된 파일
+ * @param files 직접 첨부된 파일 목록 — 파일 ID 오름차순이며 최대 [ScoreFiles.MAX_COUNT]개, 없으면 빈 목록
  * @param scoreStatus 심사 상태
  * @param activityName 활동명
  * @param scoreValue 인정 점수 값
@@ -43,7 +43,7 @@ data class Score(
     val userId: Long,
     override val category: Category,
     val evidence: Evidence?,
-    val file: File?,
+    val files: List<File>,
     override val scoreStatus: ScoreStatus,
     val activityName: String?,
     override val scoreValue: Int?,
@@ -56,4 +56,8 @@ data class Score(
     val activityDate: LocalDate? = null,
     val activityPeriodPolicyVersion: String? = null,
     val competitionType: AwardCompetitionType? = null,
-) : ScoreCalculationSource
+) : ScoreCalculationSource {
+    /** 직접 첨부된 첫 번째 파일. 파일을 하나만 받던 시절의 GraphQL `Score.file` 호환용이다. */
+    val file: File?
+        get() = files.firstOrNull()
+}

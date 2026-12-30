@@ -25,6 +25,7 @@ import team.incube.gsmc.domain.score.port.out.ScorePersistencePort
 import team.incube.gsmc.domain.score.port.out.ScoreTotalCacheInvalidationPort
 import team.incube.gsmc.domain.score.service.support.ActivityPeriodValidator
 import team.incube.gsmc.domain.score.service.support.AppendScoreSupport
+import team.incube.gsmc.domain.score.service.support.ScoreFileLinkSupport
 import team.incube.gsmc.domain.user.User
 import team.incube.gsmc.domain.user.UserRole
 import team.incube.gsmc.global.exception.ErrorCode
@@ -45,7 +46,7 @@ class AppendMyScoreWithFileServiceTest :
             AppendMyScoreWithFileService(
                 appendScoreSupport = appendScoreSupport,
                 scorePersistencePort = scorePersistencePort,
-                filePersistencePort = filePersistencePort,
+                scoreFileLinkSupport = ScoreFileLinkSupport(filePersistencePort, memberUtil),
                 scoreTotalCacheInvalidationPort = scoreTotalCacheInvalidationPort,
                 activityPeriodValidator = ActivityPeriodValidator(memberPersistencePort),
                 memberUtil = memberUtil,
@@ -101,7 +102,7 @@ class AppendMyScoreWithFileServiceTest :
                 userId = userId,
                 category = category,
                 evidence = null,
-                file = null,
+                files = emptyList(),
                 scoreStatus = ScoreStatus.PENDING,
                 activityName = null,
                 scoreValue = null,
@@ -118,7 +119,7 @@ class AppendMyScoreWithFileServiceTest :
                     every { memberUtil.getCurrentUserId() } returns userId
                     every { appendScoreSupport.resolveCategory(CategoryType.CERTIFICATE, EvidenceType.FILE) } returns
                         cat
-                    every { filePersistencePort.findById(10L) } returns file(10L)
+                    every { filePersistencePort.findAllByIdIn(listOf(10L)) } returns listOf(file(10L))
                     every { appendScoreSupport.parseScoreValue("850", cat) } returns 850
                     every { appendScoreSupport.findOrCreateScore(userId, cat) } returns freshScore(cat)
                     val savedSlot = slot<Score>()
@@ -126,7 +127,7 @@ class AppendMyScoreWithFileServiceTest :
                         { savedSlot.captured.copy(scoreId = 100L) }
                     every { filePersistencePort.linkToScore(10L, 100L) } just runs
 
-                    val result = service.execute(CategoryType.CERTIFICATE, "850", 10L)
+                    val result = service.execute(CategoryType.CERTIFICATE, "850", listOf(10L))
 
                     result.scoreId shouldBe 100L
                     result.scoreValue shouldBe 850
@@ -145,11 +146,12 @@ class AppendMyScoreWithFileServiceTest :
                     every { memberUtil.getCurrentUserId() } returns userId
                     every { appendScoreSupport.resolveCategory(CategoryType.CERTIFICATE, EvidenceType.FILE) } returns
                         cat
-                    every { filePersistencePort.findById(10L) } returns file(10L)
+                    every { filePersistencePort.findAllByIdIn(listOf(10L)) } returns listOf(file(10L))
                     every { appendScoreSupport.parseScoreValue("-1", cat) } throws
                         GsmcException(ErrorCode.INVALID_SCORE_VALUE)
 
-                    val exception = shouldThrow<GsmcException> { service.execute(CategoryType.CERTIFICATE, "-1", 10L) }
+                    val exception =
+                        shouldThrow<GsmcException> { service.execute(CategoryType.CERTIFICATE, "-1", listOf(10L)) }
 
                     exception.errorCode shouldBe ErrorCode.INVALID_SCORE_VALUE
                     verify(exactly = 0) { appendScoreSupport.findOrCreateScore(any(), any()) }
@@ -180,7 +182,7 @@ class AppendMyScoreWithFileServiceTest :
                     every { memberUtil.getCurrentUserId() } returns userId
                     every { appendScoreSupport.resolveCategory(CategoryType.JLPT, EvidenceType.FILE) } returns
                         toeicCategory
-                    every { filePersistencePort.findById(30L) } returns file(30L)
+                    every { filePersistencePort.findAllByIdIn(listOf(30L)) } returns listOf(file(30L))
                     every { appendScoreSupport.parseScoreValue("800", toeicCategory) } returns 8
                     every {
                         appendScoreSupport.findOrCreateScore(userId, toeicCategory)
@@ -188,7 +190,7 @@ class AppendMyScoreWithFileServiceTest :
                     every { scorePersistencePort.save(any()) } answers { firstArg<Score>().copy(scoreId = 200L) }
                     every { filePersistencePort.linkToScore(30L, 200L) } just runs
 
-                    val result = service.execute(CategoryType.JLPT, "800", 30L)
+                    val result = service.execute(CategoryType.JLPT, "800", listOf(30L))
 
                     result.category.categoryType shouldBe CategoryType.TOEIC
                     result.submittedCategoryType shouldBe CategoryType.JLPT
@@ -200,7 +202,7 @@ class AppendMyScoreWithFileServiceTest :
                     every { memberUtil.getCurrentUserId() } returns userId
                     every { appendScoreSupport.resolveCategory(CategoryType.JPT, EvidenceType.FILE) } returns
                         toeicCategory
-                    every { filePersistencePort.findById(31L) } returns file(31L)
+                    every { filePersistencePort.findAllByIdIn(listOf(31L)) } returns listOf(file(31L))
                     every { appendScoreSupport.parseScoreValue("900", toeicCategory) } returns 9
                     every {
                         appendScoreSupport.findOrCreateScore(userId, toeicCategory)
@@ -208,7 +210,7 @@ class AppendMyScoreWithFileServiceTest :
                     every { scorePersistencePort.save(any()) } answers { firstArg<Score>().copy(scoreId = 201L) }
                     every { filePersistencePort.linkToScore(31L, 201L) } just runs
 
-                    val result = service.execute(CategoryType.JPT, "900", 31L)
+                    val result = service.execute(CategoryType.JPT, "900", listOf(31L))
 
                     result.category.categoryType shouldBe CategoryType.TOEIC
                     result.submittedCategoryType shouldBe CategoryType.JPT
@@ -220,7 +222,7 @@ class AppendMyScoreWithFileServiceTest :
                     every { memberUtil.getCurrentUserId() } returns userId
                     every { appendScoreSupport.resolveCategory(CategoryType.TOEIC, EvidenceType.FILE) } returns
                         toeicCategory
-                    every { filePersistencePort.findById(32L) } returns file(32L)
+                    every { filePersistencePort.findAllByIdIn(listOf(32L)) } returns listOf(file(32L))
                     every { appendScoreSupport.parseScoreValue("950", toeicCategory) } returns 10
                     every {
                         appendScoreSupport.findOrCreateScore(userId, toeicCategory)
@@ -228,7 +230,7 @@ class AppendMyScoreWithFileServiceTest :
                     every { scorePersistencePort.save(any()) } answers { firstArg<Score>().copy(scoreId = 202L) }
                     every { filePersistencePort.linkToScore(32L, 202L) } just runs
 
-                    val result = service.execute(CategoryType.TOEIC, "950", 32L)
+                    val result = service.execute(CategoryType.TOEIC, "950", listOf(32L))
 
                     result.submittedCategoryType shouldBe null
                 }
@@ -253,7 +255,7 @@ class AppendMyScoreWithFileServiceTest :
                     every { memberUtil.getCurrentUserId() } returns userId
                     every { appendScoreSupport.resolveCategory(CategoryType.VOLUNTEER, EvidenceType.FILE) } returns
                         volunteerCategory
-                    every { filePersistencePort.findById(40L) } returns file(40L)
+                    every { filePersistencePort.findAllByIdIn(listOf(40L)) } returns listOf(file(40L))
                     every { appendScoreSupport.parseScoreValue("3", volunteerCategory) } returns 3
                     every {
                         appendScoreSupport.findOrCreateScore(userId, volunteerCategory)
@@ -262,7 +264,7 @@ class AppendMyScoreWithFileServiceTest :
                     every { filePersistencePort.linkToScore(40L, 203L) } just runs
                     every { memberPersistencePort.findByUserId(userId) } returns student(2)
 
-                    val result = service.execute(CategoryType.VOLUNTEER, "3", 40L, LocalDate.of(2026, 5, 1))
+                    val result = service.execute(CategoryType.VOLUNTEER, "3", listOf(40L), LocalDate.of(2026, 5, 1))
 
                     result.scoreValue shouldBe 3
                     result.submittedCategoryType shouldBe null
@@ -288,7 +290,7 @@ class AppendMyScoreWithFileServiceTest :
                 every { memberUtil.getCurrentUserId() } returns userId
                 every { appendScoreSupport.resolveCategory(CategoryType.AWARD, EvidenceType.FILE) } returns
                     awardCategory
-                every { filePersistencePort.findById(50L) } returns file(50L)
+                every { filePersistencePort.findAllByIdIn(listOf(50L)) } returns listOf(file(50L))
                 every { appendScoreSupport.findOrCreateScore(userId, awardCategory) } returns freshScore(awardCategory)
                 every { scorePersistencePort.save(any()) } answers { firstArg<Score>().copy(scoreId = 500L) }
                 every { filePersistencePort.linkToScore(50L, 500L) } just runs
@@ -299,7 +301,13 @@ class AppendMyScoreWithFileServiceTest :
                 Then("활동일과 정책 버전을 함께 저장하고 파일을 연결한다") {
                     stubAwardSubmission(grade = 2)
 
-                    val result = service.execute(CategoryType.AWARD, "교내 해커톤 대상", 50L, LocalDate.of(2026, 12, 31))
+                    val result =
+                        service.execute(
+                            CategoryType.AWARD,
+                            "교내 해커톤 대상",
+                            listOf(50L),
+                            LocalDate.of(2026, 12, 31),
+                        )
 
                     result.activityDate shouldBe LocalDate.of(2026, 12, 31)
                     result.activityPeriodPolicyVersion shouldBe ActivityPeriodPolicy.VERSION
@@ -314,7 +322,7 @@ class AppendMyScoreWithFileServiceTest :
 
                     val exception =
                         shouldThrow<GsmcException> {
-                            service.execute(CategoryType.AWARD, "교내 해커톤 대상", 50L, LocalDate.of(2026, 1, 5))
+                            service.execute(CategoryType.AWARD, "교내 해커톤 대상", listOf(50L), LocalDate.of(2026, 1, 5))
                         }
 
                     exception.errorCode shouldBe ErrorCode.ACTIVITY_DATE_OUT_OF_PERIOD
@@ -328,7 +336,7 @@ class AppendMyScoreWithFileServiceTest :
                 Then("프론트 대응 전까지는 거절하지 않고 활동일·정책 버전 없이 저장한 뒤 파일을 연결한다") {
                     stubAwardSubmission(grade = 2)
 
-                    val result = service.execute(CategoryType.AWARD, "교내 해커톤 대상", 50L)
+                    val result = service.execute(CategoryType.AWARD, "교내 해커톤 대상", listOf(50L))
 
                     result.activityDate shouldBe null
                     result.activityPeriodPolicyVersion shouldBe null
@@ -345,7 +353,7 @@ class AppendMyScoreWithFileServiceTest :
                         service.execute(
                             CategoryType.AWARD,
                             "교내 해커톤 대상",
-                            50L,
+                            listOf(50L),
                             LocalDate.of(2026, 5, 1),
                             AwardCompetitionType.SCHOOL_HACKATHON,
                         )
@@ -362,7 +370,7 @@ class AppendMyScoreWithFileServiceTest :
                 Then("프론트 대응 전까지는 거절하지 않고 대회 종류 없이 저장한다") {
                     stubAwardSubmission(grade = 2)
 
-                    val result = service.execute(CategoryType.AWARD, "교내 해커톤 대상", 50L, LocalDate.of(2026, 5, 1))
+                    val result = service.execute(CategoryType.AWARD, "교내 해커톤 대상", listOf(50L), LocalDate.of(2026, 5, 1))
 
                     result.competitionType shouldBe null
                     result.scoreStatus shouldBe ScoreStatus.PENDING
@@ -375,7 +383,7 @@ class AppendMyScoreWithFileServiceTest :
 
                     val exception =
                         shouldThrow<GsmcException> {
-                            service.execute(CategoryType.AWARD, "교내 해커톤 대상", 50L, LocalDate.of(2026, 5, 1))
+                            service.execute(CategoryType.AWARD, "교내 해커톤 대상", listOf(50L), LocalDate.of(2026, 5, 1))
                         }
 
                     exception.errorCode shouldBe ErrorCode.ACTIVITY_PERIOD_UNDEFINED_GRADE
@@ -397,14 +405,14 @@ class AppendMyScoreWithFileServiceTest :
                             service.execute(
                                 CategoryType.CERTIFICATE,
                                 "정보처리기능사",
-                                10L,
+                                listOf(10L),
                                 null,
                                 AwardCompetitionType.OFFICIAL_MAJOR_COMPETITION,
                             )
                         }
 
                     exception.errorCode shouldBe ErrorCode.COMPETITION_TYPE_NOT_ALLOWED
-                    verify(exactly = 0) { filePersistencePort.findById(any()) }
+                    verify(exactly = 0) { filePersistencePort.findAllByIdIn(any()) }
                     verify(exactly = 0) { scorePersistencePort.save(any()) }
                     verify(exactly = 0) { filePersistencePort.linkToScore(any(), any()) }
                 }
@@ -418,12 +426,18 @@ class AppendMyScoreWithFileServiceTest :
                     every { memberUtil.getCurrentUserId() } returns userId
                     every { appendScoreSupport.resolveCategory(CategoryType.CERTIFICATE, EvidenceType.FILE) } returns
                         cat
-                    every { filePersistencePort.findById(10L) } returns file(10L)
+                    every { filePersistencePort.findAllByIdIn(listOf(10L)) } returns listOf(file(10L))
                     every { appendScoreSupport.findOrCreateScore(userId, cat) } returns freshScore(cat)
                     every { scorePersistencePort.save(any()) } answers { firstArg<Score>().copy(scoreId = 102L) }
                     every { filePersistencePort.linkToScore(10L, 102L) } just runs
 
-                    val result = service.execute(CategoryType.CERTIFICATE, "정보처리기능사", 10L, LocalDate.of(2023, 7, 1))
+                    val result =
+                        service.execute(
+                            CategoryType.CERTIFICATE,
+                            "정보처리기능사",
+                            listOf(10L),
+                            LocalDate.of(2023, 7, 1),
+                        )
 
                     result.scoreStatus shouldBe ScoreStatus.PENDING
                     result.activityDate shouldBe LocalDate.of(2023, 7, 1)
@@ -440,12 +454,12 @@ class AppendMyScoreWithFileServiceTest :
                     every { memberUtil.getCurrentUserId() } returns userId
                     every { appendScoreSupport.resolveCategory(CategoryType.CERTIFICATE, EvidenceType.FILE) } returns
                         cat
-                    every { filePersistencePort.findById(10L) } returns file(10L)
+                    every { filePersistencePort.findAllByIdIn(listOf(10L)) } returns listOf(file(10L))
                     every { appendScoreSupport.findOrCreateScore(userId, cat) } returns freshScore(cat)
                     every { scorePersistencePort.save(any()) } answers { firstArg<Score>().copy(scoreId = 101L) }
                     every { filePersistencePort.linkToScore(10L, 101L) } just runs
 
-                    val result = service.execute(CategoryType.CERTIFICATE, "정보처리기사", 10L)
+                    val result = service.execute(CategoryType.CERTIFICATE, "정보처리기사", listOf(10L))
 
                     result.activityName shouldBe "정보처리기사"
                     result.scoreValue shouldBe null
@@ -461,10 +475,12 @@ class AppendMyScoreWithFileServiceTest :
                     every { memberUtil.getCurrentUserId() } returns userId
                     every { appendScoreSupport.resolveCategory(CategoryType.CERTIFICATE, EvidenceType.FILE) } returns
                         cat
-                    every { filePersistencePort.findById(999L) } returns null
+                    every { filePersistencePort.findAllByIdIn(listOf(999L)) } returns emptyList()
+                    every { appendScoreSupport.parseScoreValue("850", cat) } returns 850
+                    every { appendScoreSupport.findOrCreateScore(userId, cat) } returns freshScore(cat)
 
                     val exception =
-                        shouldThrow<GsmcException> { service.execute(CategoryType.CERTIFICATE, "850", 999L) }
+                        shouldThrow<GsmcException> { service.execute(CategoryType.CERTIFICATE, "850", listOf(999L)) }
 
                     exception.errorCode shouldBe ErrorCode.FILE_NOT_FOUND
                 }
@@ -478,9 +494,12 @@ class AppendMyScoreWithFileServiceTest :
                     every { memberUtil.getCurrentUserId() } returns userId
                     every { appendScoreSupport.resolveCategory(CategoryType.CERTIFICATE, EvidenceType.FILE) } returns
                         cat
-                    every { filePersistencePort.findById(10L) } returns file(10L, ownerId = 999L)
+                    every { filePersistencePort.findAllByIdIn(listOf(10L)) } returns listOf(file(10L, ownerId = 999L))
+                    every { appendScoreSupport.parseScoreValue("850", cat) } returns 850
+                    every { appendScoreSupport.findOrCreateScore(userId, cat) } returns freshScore(cat)
 
-                    val exception = shouldThrow<GsmcException> { service.execute(CategoryType.CERTIFICATE, "850", 10L) }
+                    val exception =
+                        shouldThrow<GsmcException> { service.execute(CategoryType.CERTIFICATE, "850", listOf(10L)) }
 
                     exception.errorCode shouldBe ErrorCode.FORBIDDEN
                 }
@@ -494,7 +513,7 @@ class AppendMyScoreWithFileServiceTest :
                     every { memberUtil.getCurrentUserId() } returns userId
                     every { appendScoreSupport.resolveCategory(CategoryType.CERTIFICATE, EvidenceType.FILE) } returns
                         cat
-                    every { filePersistencePort.findById(10L) } returns file(10L)
+                    every { filePersistencePort.findAllByIdIn(listOf(10L)) } returns listOf(file(10L))
                     every { appendScoreSupport.parseScoreValue("850", cat) } returns 850
                     every { appendScoreSupport.findOrCreateScore(userId, cat) } returns freshScore(cat)
                     every { scorePersistencePort.save(any()) } answers { firstArg<Score>().copy(scoreId = 100L) }
@@ -502,7 +521,7 @@ class AppendMyScoreWithFileServiceTest :
                         GsmcException(ErrorCode.FILE_ALREADY_LINKED)
 
                     shouldThrow<GsmcException> {
-                        service.execute(CategoryType.CERTIFICATE, "850", 10L)
+                        service.execute(CategoryType.CERTIFICATE, "850", listOf(10L))
                     }.errorCode shouldBe ErrorCode.FILE_ALREADY_LINKED
 
                     verify(exactly = 0) { scoreTotalCacheInvalidationPort.invalidate(any()) }
@@ -520,19 +539,19 @@ class AppendMyScoreWithFileServiceTest :
                             scoreStatus = ScoreStatus.REJECTED,
                             rejectionReason = "다시 제출하세요",
                             scoreValue = 700,
-                            file = file(15L),
+                            files = listOf(file(15L)),
                         )
                     every { memberUtil.getCurrentUserId() } returns userId
                     every { appendScoreSupport.resolveCategory(CategoryType.CERTIFICATE, EvidenceType.FILE) } returns
                         cat
-                    every { filePersistencePort.findById(20L) } returns file(20L)
+                    every { filePersistencePort.findAllByIdIn(listOf(20L)) } returns listOf(file(20L))
                     every { appendScoreSupport.parseScoreValue("900", cat) } returns 900
                     every { appendScoreSupport.findOrCreateScore(userId, cat) } returns existing
                     every { filePersistencePort.unlinkFromScore(15L) } just runs
                     every { scorePersistencePort.save(any()) } answers { firstArg() }
                     every { filePersistencePort.linkToScore(20L, 55L) } just runs
 
-                    val result = service.execute(CategoryType.CERTIFICATE, "900", 20L)
+                    val result = service.execute(CategoryType.CERTIFICATE, "900", listOf(20L))
 
                     result.scoreStatus shouldBe ScoreStatus.PENDING
                     result.rejectionReason shouldBe null
@@ -553,21 +572,130 @@ class AppendMyScoreWithFileServiceTest :
                             scoreStatus = ScoreStatus.REJECTED,
                             rejectionReason = "다시 제출하세요",
                             scoreValue = 700,
-                            file = file(20L),
+                            files = listOf(file(20L)),
                         )
                     every { memberUtil.getCurrentUserId() } returns userId
                     every { appendScoreSupport.resolveCategory(CategoryType.CERTIFICATE, EvidenceType.FILE) } returns
                         cat
-                    every { filePersistencePort.findById(20L) } returns file(20L)
+                    every { filePersistencePort.findAllByIdIn(listOf(20L)) } returns listOf(file(20L))
                     every { appendScoreSupport.parseScoreValue("900", cat) } returns 900
                     every { appendScoreSupport.findOrCreateScore(userId, cat) } returns existing
                     every { scorePersistencePort.save(any()) } answers { firstArg() }
 
-                    val result = service.execute(CategoryType.CERTIFICATE, "900", 20L)
+                    val result = service.execute(CategoryType.CERTIFICATE, "900", listOf(20L))
 
                     result.scoreStatus shouldBe ScoreStatus.PENDING
                     verify(exactly = 0) { filePersistencePort.unlinkFromScore(any()) }
                     verify(exactly = 0) { filePersistencePort.linkToScore(any(), any()) }
+                }
+            }
+        }
+
+        Given("파일을 여러 개 첨부해 새로 제출할 때") {
+            When("파일 3개를 보내면") {
+                Then("모든 파일을 연결하고 파일 ID 오름차순으로 돌려준다") {
+                    val cat = category(ScoreCalculationType.SCORE_BASED)
+                    every { memberUtil.getCurrentUserId() } returns userId
+                    every { appendScoreSupport.resolveCategory(CategoryType.CERTIFICATE, EvidenceType.FILE) } returns
+                        cat
+                    every { filePersistencePort.findAllByIdIn(listOf(12L, 10L, 11L)) } returns
+                        listOf(file(10L), file(11L), file(12L))
+                    every { appendScoreSupport.parseScoreValue("850", cat) } returns 850
+                    every { appendScoreSupport.findOrCreateScore(userId, cat) } returns freshScore(cat)
+                    every { scorePersistencePort.save(any()) } answers { firstArg<Score>().copy(scoreId = 100L) }
+                    every { filePersistencePort.linkToScore(any(), 100L) } just runs
+
+                    val result = service.execute(CategoryType.CERTIFICATE, "850", listOf(12L, 10L, 11L))
+
+                    result.files.map { it.fileId } shouldBe listOf(10L, 11L, 12L)
+                    verify(exactly = 1) { filePersistencePort.linkToScore(10L, 100L) }
+                    verify(exactly = 1) { filePersistencePort.linkToScore(11L, 100L) }
+                    verify(exactly = 1) { filePersistencePort.linkToScore(12L, 100L) }
+                    verify(exactly = 1) { filePersistencePort.refreshDisplayNamesByScoreId(100L) }
+                }
+            }
+        }
+
+        Given("파일 목록이 규칙을 어길 때") {
+            listOf(
+                "빈 목록이면" to emptyList(),
+                "6개를 보내면" to listOf(1L, 2L, 3L, 4L, 5L, 6L),
+                "같은 파일을 두 번 보내면" to listOf(10L, 10L),
+            ).forEach { (condition, fileIds) ->
+                When(condition) {
+                    Then("INVALID_SCORE_FILES를 반환하고 저장하지 않는다") {
+                        val cat = category(ScoreCalculationType.SCORE_BASED)
+                        every { memberUtil.getCurrentUserId() } returns userId
+                        every {
+                            appendScoreSupport.resolveCategory(
+                                CategoryType.CERTIFICATE,
+                                EvidenceType.FILE,
+                            )
+                        } returns
+                            cat
+                        every { appendScoreSupport.parseScoreValue("850", cat) } returns 850
+                        every { appendScoreSupport.findOrCreateScore(userId, cat) } returns freshScore(cat)
+
+                        shouldThrow<GsmcException> {
+                            service.execute(CategoryType.CERTIFICATE, "850", fileIds)
+                        }.errorCode shouldBe ErrorCode.INVALID_SCORE_FILES
+
+                        verify(exactly = 0) { filePersistencePort.findAllByIdIn(any()) }
+                        verify(exactly = 0) { scorePersistencePort.save(any()) }
+                    }
+                }
+            }
+        }
+
+        Given("다른 점수에 이미 연결된 파일이 섞여 있을 때") {
+            When("제출하면") {
+                Then("저장 전에 FILE_ALREADY_LINKED를 반환한다") {
+                    val cat = category(ScoreCalculationType.SCORE_BASED)
+                    every { memberUtil.getCurrentUserId() } returns userId
+                    every { appendScoreSupport.resolveCategory(CategoryType.CERTIFICATE, EvidenceType.FILE) } returns
+                        cat
+                    every { filePersistencePort.findAllByIdIn(listOf(10L, 11L)) } returns
+                        listOf(file(10L), file(11L).copy(scoreId = 777L))
+                    every { appendScoreSupport.parseScoreValue("850", cat) } returns 850
+                    every { appendScoreSupport.findOrCreateScore(userId, cat) } returns freshScore(cat)
+
+                    shouldThrow<GsmcException> {
+                        service.execute(CategoryType.CERTIFICATE, "850", listOf(10L, 11L))
+                    }.errorCode shouldBe ErrorCode.FILE_ALREADY_LINKED
+
+                    verify(exactly = 0) { scorePersistencePort.save(any()) }
+                }
+            }
+        }
+
+        Given("REJECTED 상태의 기존 제출에 파일 2개가 있고 일부만 바꿔 재제출할 때") {
+            When("제출하면") {
+                Then("빠진 파일만 연결을 해제하고 새 파일만 연결한다") {
+                    val cat = category(ScoreCalculationType.SCORE_BASED)
+                    val existing =
+                        freshScore(cat).copy(
+                            scoreId = 55L,
+                            scoreStatus = ScoreStatus.REJECTED,
+                            files = listOf(file(15L).copy(scoreId = 55L), file(16L).copy(scoreId = 55L)),
+                        )
+                    every { memberUtil.getCurrentUserId() } returns userId
+                    every { appendScoreSupport.resolveCategory(CategoryType.CERTIFICATE, EvidenceType.FILE) } returns
+                        cat
+                    every { filePersistencePort.findAllByIdIn(listOf(16L, 20L)) } returns
+                        listOf(file(16L).copy(scoreId = 55L), file(20L))
+                    every { appendScoreSupport.parseScoreValue("900", cat) } returns 900
+                    every { appendScoreSupport.findOrCreateScore(userId, cat) } returns existing
+                    every { filePersistencePort.unlinkFromScore(15L) } just runs
+                    every { scorePersistencePort.save(any()) } answers { firstArg() }
+                    every { filePersistencePort.linkToScore(20L, 55L) } just runs
+
+                    val result = service.execute(CategoryType.CERTIFICATE, "900", listOf(16L, 20L))
+
+                    result.files.map { it.fileId } shouldBe listOf(16L, 20L)
+                    verify(exactly = 1) { filePersistencePort.unlinkFromScore(15L) }
+                    verify(exactly = 0) { filePersistencePort.unlinkFromScore(16L) }
+                    verify(exactly = 1) { filePersistencePort.linkToScore(20L, 55L) }
+                    verify(exactly = 0) { filePersistencePort.linkToScore(16L, any()) }
                 }
             }
         }

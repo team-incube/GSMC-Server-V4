@@ -50,7 +50,7 @@ class ToeicScoreCalculatorTest :
             userId = userId,
             category = category,
             evidence = null,
-            file = null,
+            files = emptyList(),
             scoreStatus = ScoreStatus.APPROVED,
             activityName = null,
             scoreValue = scoreValue,

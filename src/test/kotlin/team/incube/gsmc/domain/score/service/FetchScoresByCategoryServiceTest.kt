@@ -50,7 +50,7 @@ class FetchScoresByCategoryServiceTest :
                 userId = 10L,
                 category = categoryOf(),
                 evidence = null,
-                file = null,
+                files = emptyList(),
                 scoreStatus = status,
                 activityName = null,
                 scoreValue = null,

@@ -69,7 +69,7 @@ class ApproveScoreServiceTest :
                         calculationType = ScoreCalculationType.COUNT_BASED,
                     ),
                 evidence = null,
-                file = null,
+                files = emptyList(),
                 scoreStatus = status,
                 activityName = "수상 내역",
                 scoreValue = null,
@@ -166,7 +166,7 @@ class ApproveScoreServiceTest :
                 file: File? = null,
             ) = score(status).copy(
                 scoreId = scoreId,
-                file = file,
+                files = listOfNotNull(file),
                 category =
                     Category(
                         categoryId = 2,
@@ -186,11 +186,13 @@ class ApproveScoreServiceTest :
                 Then("기존 승인 점수와 그 증빙 파일을 정리한 뒤 승인한다") {
                     val oldFile =
                         File(fileId = 7L, userId = 10L, fileKey = "k", fileOriginalName = "o", fileStoredName = "s")
+                    val oldSecondFile =
+                        File(fileId = 8L, userId = 10L, fileKey = "k2", fileOriginalName = "o2", fileStoredName = "s2")
                     every { memberUtil.getCurrentUserRole() } returns UserRole.TEACHER
                     every { scorePersistencePort.findByIdForUpdate(2L) } returns toeicScore(2L, ScoreStatus.PENDING)
                     every {
                         scorePersistencePort.findApprovedByUserIdAndCategoryType(10L, CategoryType.TOEIC)
-                    } returns toeicScore(1L, ScoreStatus.APPROVED, oldFile)
+                    } returns toeicScore(1L, ScoreStatus.APPROVED, oldFile).copy(files = listOf(oldFile, oldSecondFile))
                     every { removeSupersededFileUseCase.execute(any()) } just runs
                     every { alertPersistencePort.unlinkAllByScoreId(any()) } just runs
                     every { scorePersistencePort.deleteById(any()) } just runs
@@ -201,6 +203,7 @@ class ApproveScoreServiceTest :
                     service.execute(2L) shouldBe true
 
                     verify(exactly = 1) { removeSupersededFileUseCase.execute(oldFile) }
+                    verify(exactly = 1) { removeSupersededFileUseCase.execute(oldSecondFile) }
                     verify(exactly = 1) { alertPersistencePort.unlinkAllByScoreId(1L) }
                     verify(exactly = 1) { scorePersistencePort.deleteById(1L) }
                 }

@@ -15,7 +15,7 @@ interface AppendMyScoreWithFileUseCase {
     /**
      * @param categoryType 신청할 카테고리 유형
      * @param value 카테고리 집계 방식에 따라 점수 값 또는 활동명으로 저장될 문자열, 없을 수 있음
-     * @param fileId 첨부할 파일 ID
+     * @param fileIds 첨부할 본인 소유 파일 ID 목록 — 중복 없이 1개 이상 [team.incube.gsmc.domain.score.ScoreFiles.MAX_COUNT]개 이하
      * @param activityDate 실제 활동일 — 당해연도 카테고리는 필수, 그 외는 선택
      * @param competitionType 대회 종류 — 수상경력([CategoryType.AWARD])에서만 입력할 수 있고 현재는 선택
      * @return 생성 또는 재사용된 점수 요청
@@ -23,7 +23,7 @@ interface AppendMyScoreWithFileUseCase {
     fun execute(
         categoryType: CategoryType,
         value: String?,
-        fileId: Long,
+        fileIds: List<Long>,
         activityDate: LocalDate? = null,
         competitionType: AwardCompetitionType? = null,
     ): Score

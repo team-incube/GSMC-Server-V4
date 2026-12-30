@@ -34,7 +34,7 @@ class RemoveScoreService(
         memberUtil.requireTeacherOrAbove()
 
         val score = scorePersistencePort.findById(scoreId) ?: throw GsmcException(ErrorCode.SCORE_NOT_FOUND)
-        score.file?.let { filePersistencePort.unlinkFromScore(it.fileId) }
+        score.files.forEach { filePersistencePort.unlinkFromScore(it.fileId) }
         alertPersistencePort.unlinkAllByScoreId(scoreId)
         scorePersistencePort.deleteById(scoreId)
         scoreTotalCacheInvalidationPort.invalidate(score.userId)

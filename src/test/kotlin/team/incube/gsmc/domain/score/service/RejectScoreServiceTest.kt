@@ -71,7 +71,7 @@ class RejectScoreServiceTest :
                         calculationType = ScoreCalculationType.COUNT_BASED,
                     ),
                 evidence = null,
-                file = null,
+                files = emptyList(),
                 scoreStatus = status,
                 activityName = "수상 내역",
                 scoreValue = null,

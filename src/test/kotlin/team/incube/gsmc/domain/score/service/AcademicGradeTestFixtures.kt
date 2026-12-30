@@ -56,7 +56,7 @@ internal object AcademicGradeTestFixtures {
         userId = USER_ID,
         category = category,
         evidence = null,
-        file = null,
+        files = emptyList(),
         scoreStatus = status,
         activityName = null,
         scoreValue = scoreValue,

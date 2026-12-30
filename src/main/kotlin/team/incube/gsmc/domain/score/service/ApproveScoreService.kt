@@ -83,7 +83,7 @@ class ApproveScoreService(
                 .findApprovedByUserIdAndCategoryType(userId, categoryType)
                 ?.takeIf { it.scoreId != approvingScoreId } ?: return
 
-        superseded.file?.let { removeSupersededFileUseCase.execute(it) }
+        superseded.files.forEach { removeSupersededFileUseCase.execute(it) }
         alertPersistencePort.unlinkAllByScoreId(superseded.scoreId)
         scorePersistencePort.deleteById(superseded.scoreId)
     }
