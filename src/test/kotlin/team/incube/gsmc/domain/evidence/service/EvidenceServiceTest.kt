@@ -95,7 +95,7 @@ class EvidenceServiceTest :
             userId = ownerId,
             category = category,
             evidence = evidence,
-            file = null,
+            files = emptyList(),
             scoreStatus = ScoreStatus.PENDING,
             activityName = null,
             scoreValue = null,

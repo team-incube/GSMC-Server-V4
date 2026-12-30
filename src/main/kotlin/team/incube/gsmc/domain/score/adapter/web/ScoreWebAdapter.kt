@@ -139,7 +139,7 @@ class ScoreWebAdapter(
         appendMyScoreWithFileUseCase.execute(
             categoryType,
             input.value,
-            input.fileId,
+            input.resolveFileIds(),
             input.activityDate,
             input.competitionType,
         )

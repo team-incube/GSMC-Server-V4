@@ -141,7 +141,7 @@ class ScorePersistenceAdapterTest :
             userId = userId,
             category = category(isAccumulated),
             evidence = null,
-            file = null,
+            files = emptyList(),
             scoreStatus = status,
             activityName = null,
             scoreValue = 900,
@@ -164,7 +164,8 @@ class ScorePersistenceAdapterTest :
             val fileQuery = mockk<JPAQuery<FileJpaEntity>>()
             every { queryFactory.selectFrom(fileJpaEntity) } returns fileQuery
             every { fileQuery.where(any<Predicate>()) } returns fileQuery
-            every { fileQuery.fetchOne() } returns null
+            every { fileQuery.orderBy(any<OrderSpecifier<*>>()) } returns fileQuery
+            every { fileQuery.fetch() } returns emptyList()
         }
 
         fun fileEntity(
@@ -213,7 +214,8 @@ class ScorePersistenceAdapterTest :
             val fileQuery = mockk<JPAQuery<FileJpaEntity>>()
             every { queryFactory.selectFrom(fileJpaEntity) } returns fileQuery
             every { fileQuery.where(any<Predicate>()) } returns fileQuery
-            every { fileQuery.fetchOne() } returns result
+            every { fileQuery.orderBy(any<OrderSpecifier<*>>()) } returns fileQuery
+            every { fileQuery.fetch() } returns listOfNotNull(result)
         }
 
         fun mockMultiScoreQuery(result: List<ScoreJpaEntity>) {
@@ -234,6 +236,7 @@ class ScorePersistenceAdapterTest :
             every { fileQuery.join(fileJpaEntity.score) } returns fileQuery
             every { fileQuery.fetchJoin() } returns fileQuery
             every { fileQuery.where(any<Predicate>()) } returns fileQuery
+            every { fileQuery.orderBy(any<OrderSpecifier<*>>()) } returns fileQuery
             every { fileQuery.fetch() } returns result
         }
 
@@ -519,11 +522,13 @@ class ScorePersistenceAdapterTest :
                     val scoreA = scoreEntity(30L, ScoreStatus.PENDING)
                     val scoreB = scoreEntity(31L, ScoreStatus.APPROVED)
                     mockMultiScoreQuery(listOf(scoreA, scoreB))
-                    mockFileBatchQuery(listOf(fileEntity(2L, scoreA)))
+                    mockFileBatchQuery(listOf(fileEntity(2L, scoreA), fileEntity(4L, scoreA)))
 
                     val result = adapter.findAllByUserIdIn(listOf(userId))
 
+                    result.find { it.scoreId == 30L }?.files?.map { it.fileId } shouldBe listOf(2L, 4L)
                     result.find { it.scoreId == 30L }?.file?.fileId shouldBe 2L
+                    result.find { it.scoreId == 31L }?.files shouldBe emptyList()
                     result.find { it.scoreId == 31L }?.file.shouldBeNull()
                 }
             }

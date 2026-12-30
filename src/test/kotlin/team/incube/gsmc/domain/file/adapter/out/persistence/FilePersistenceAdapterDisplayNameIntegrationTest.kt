@@ -51,6 +51,24 @@ class FilePersistenceAdapterDisplayNameIntegrationTest {
     }
 
     @Test
+    fun `한 점수에 파일을 여러 개 연결하고 모두 표시용 파일명을 만든다`() {
+        val user = insertUser(2, 1, 5)
+        val score = insertScore(user, "TOEIC", evidenceId = null, submittedCategoryType = null)
+        val first = insertFile(user, "score.pdf", "성적표", scoreId = score, evidenceId = null)
+        val second = insertFile(user, "extra.png", null, scoreId = null, evidenceId = null)
+
+        adapter.linkToScore(second, score)
+        adapter.refreshDisplayNamesByScoreId(score)
+
+        assertEquals("TOEIC_성적표_2105.pdf", displayNameOf(first))
+        assertEquals("TOEIC_증빙_2105.png", displayNameOf(second))
+        assertEquals(
+            2,
+            jdbc.queryForObject("SELECT COUNT(*) FROM file_tb WHERE score_id = ?", Int::class.java, score),
+        )
+    }
+
+    @Test
     fun `증빙자료 파일은 증빙자료로 점수를 찾아 만들고 JLPT는 신청 유형을 카테고리 이름으로 쓴다`() {
         val user = insertUser(1, 3, 12)
         val evidence = insertEvidence(user)
