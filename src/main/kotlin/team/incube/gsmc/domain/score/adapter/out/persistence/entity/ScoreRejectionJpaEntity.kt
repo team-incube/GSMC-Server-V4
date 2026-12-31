@@ -52,4 +52,7 @@ class ScoreRejectionJpaEntity(
     /** 반려 일시 */
     @Column(name = "rejected_at", nullable = false)
     val rejectedAt: LocalDateTime,
+    /** 반려 시점 제출 내용 스냅샷(JSON), 스냅샷 저장 전 사례는 null */
+    @Column(name = "snapshot", nullable = true, columnDefinition = "MEDIUMTEXT")
+    val snapshot: String?,
 )

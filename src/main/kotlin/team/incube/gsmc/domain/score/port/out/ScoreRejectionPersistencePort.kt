@@ -16,6 +16,14 @@ interface ScoreRejectionPersistencePort {
     fun save(rejection: ScoreRejection): ScoreRejection
 
     /**
+     * 반려 사례를 식별자로 조회한다.
+     *
+     * @param rejectionId 반려 사례 식별자
+     * @return 반려 사례, 없으면 null
+     */
+    fun findById(rejectionId: Long): ScoreRejection?
+
+    /**
      * 점수의 가장 최근 반려 사례의 사유를 바꾼다. 이미 반려된 점수의 사유만 고칠 때 사례가 중복되지 않게 쓴다.
      *
      * @param scoreId 원본 점수 식별자
