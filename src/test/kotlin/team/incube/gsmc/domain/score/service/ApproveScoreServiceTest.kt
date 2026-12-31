@@ -17,12 +17,11 @@ import team.incube.gsmc.domain.category.Category
 import team.incube.gsmc.domain.category.CategoryType
 import team.incube.gsmc.domain.category.EvidenceType
 import team.incube.gsmc.domain.category.ScoreCalculationType
-import team.incube.gsmc.domain.file.File
-import team.incube.gsmc.domain.file.port.`in`.RemoveSupersededFileUseCase
 import team.incube.gsmc.domain.score.Score
 import team.incube.gsmc.domain.score.ScoreStatus
 import team.incube.gsmc.domain.score.port.out.ScorePersistencePort
 import team.incube.gsmc.domain.score.port.out.ScoreTotalCacheInvalidationPort
+import team.incube.gsmc.domain.score.service.support.ScoreReviewSupport
 import team.incube.gsmc.domain.user.UserRole
 import team.incube.gsmc.global.exception.ErrorCode
 import team.incube.gsmc.global.exception.GsmcException
@@ -34,7 +33,6 @@ class ApproveScoreServiceTest :
         val scorePersistencePort = mockk<ScorePersistencePort>()
         val alertPersistencePort = mockk<AlertPersistencePort>()
         val alertEventPublisherPort = mockk<AlertEventPublisherPort>()
-        val removeSupersededFileUseCase = mockk<RemoveSupersededFileUseCase>()
         val scoreTotalCacheInvalidationPort = mockk<ScoreTotalCacheInvalidationPort>()
         val memberUtil = mockk<MemberUtil>()
         val service =
@@ -42,9 +40,9 @@ class ApproveScoreServiceTest :
                 scorePersistencePort,
                 alertPersistencePort,
                 alertEventPublisherPort,
-                removeSupersededFileUseCase,
                 scoreTotalCacheInvalidationPort,
                 memberUtil,
+                ScoreReviewSupport(scorePersistencePort),
             )
 
         beforeEach {
@@ -124,8 +122,6 @@ class ApproveScoreServiceTest :
 
                     result shouldBe true
                     verify(exactly = 0) { scorePersistencePort.save(any()) }
-                    verify(exactly = 0) { removeSupersededFileUseCase.execute(any()) }
-                    verify(exactly = 0) { scorePersistencePort.deleteById(any()) }
                     verify(exactly = 0) { alertPersistencePort.save(any()) }
                     verify(exactly = 0) { alertEventPublisherPort.publish(any()) }
                     verify(exactly = 0) { scoreTotalCacheInvalidationPort.invalidate(any()) }
@@ -163,10 +159,8 @@ class ApproveScoreServiceTest :
             fun toeicScore(
                 scoreId: Long,
                 status: ScoreStatus,
-                file: File? = null,
             ) = score(status).copy(
                 scoreId = scoreId,
-                files = listOfNotNull(file),
                 category =
                     Category(
                         categoryId = 2,
@@ -183,34 +177,35 @@ class ApproveScoreServiceTest :
             )
 
             When("기존 승인 점수가 있는 상태에서 새 점수를 승인하면") {
-                Then("기존 승인 점수와 그 증빙 파일을 정리한 뒤 승인한다") {
-                    val oldFile =
-                        File(fileId = 7L, userId = 10L, fileKey = "k", fileOriginalName = "o", fileStoredName = "s")
-                    val oldSecondFile =
-                        File(fileId = 8L, userId = 10L, fileKey = "k2", fileOriginalName = "o2", fileStoredName = "s2")
+                Then("기존 승인 점수를 지우지 않고 SUPERSEDED로 보존한 뒤 새 점수를 승인한다") {
                     every { memberUtil.getCurrentUserRole() } returns UserRole.TEACHER
                     every { scorePersistencePort.findByIdForUpdate(2L) } returns toeicScore(2L, ScoreStatus.PENDING)
                     every {
                         scorePersistencePort.findApprovedByUserIdAndCategoryType(10L, CategoryType.TOEIC)
-                    } returns toeicScore(1L, ScoreStatus.APPROVED, oldFile).copy(files = listOf(oldFile, oldSecondFile))
-                    every { removeSupersededFileUseCase.execute(any()) } just runs
-                    every { alertPersistencePort.unlinkAllByScoreId(any()) } just runs
-                    every { scorePersistencePort.deleteById(any()) } just runs
+                    } returns toeicScore(1L, ScoreStatus.APPROVED)
                     every { scorePersistencePort.save(any()) } answers { firstArg() }
                     every { alertPersistencePort.save(any()) } answers { firstArg() }
                     every { alertEventPublisherPort.publish(any()) } just runs
 
                     service.execute(2L) shouldBe true
 
-                    verify(exactly = 1) { removeSupersededFileUseCase.execute(oldFile) }
-                    verify(exactly = 1) { removeSupersededFileUseCase.execute(oldSecondFile) }
-                    verify(exactly = 1) { alertPersistencePort.unlinkAllByScoreId(1L) }
-                    verify(exactly = 1) { scorePersistencePort.deleteById(1L) }
+                    verify(exactly = 1) {
+                        scorePersistencePort.save(
+                            match {
+                                it.scoreId == 1L && it.scoreStatus == ScoreStatus.SUPERSEDED && it.supersededAt != null
+                            },
+                        )
+                    }
+                    verify(exactly = 1) {
+                        scorePersistencePort.save(match { it.scoreId == 2L && it.scoreStatus == ScoreStatus.APPROVED })
+                    }
+                    verify(exactly = 0) { scorePersistencePort.deleteById(any()) }
+                    verify(exactly = 0) { alertPersistencePort.unlinkAllByScoreId(any()) }
                 }
             }
 
             When("기존 승인 점수가 없으면") {
-                Then("정리 없이 바로 승인한다") {
+                Then("보존할 점수 없이 바로 승인한다") {
                     every { memberUtil.getCurrentUserRole() } returns UserRole.TEACHER
                     every { scorePersistencePort.findByIdForUpdate(2L) } returns toeicScore(2L, ScoreStatus.PENDING)
                     every {
@@ -222,20 +217,19 @@ class ApproveScoreServiceTest :
 
                     service.execute(2L) shouldBe true
 
-                    verify(exactly = 0) { removeSupersededFileUseCase.execute(any()) }
+                    verify(exactly = 1) { scorePersistencePort.save(any()) }
                     verify(exactly = 0) { scorePersistencePort.deleteById(any()) }
                 }
             }
 
             When("이미 승인된 점수를 다시 승인하면") {
-                Then("자기 자신을 정리하지 않고 early return한다") {
+                Then("자기 자신을 보존 처리하지 않고 early return한다") {
                     every { memberUtil.getCurrentUserRole() } returns UserRole.TEACHER
                     every { scorePersistencePort.findByIdForUpdate(1L) } returns toeicScore(1L, ScoreStatus.APPROVED)
 
                     service.execute(1L) shouldBe true
 
                     verify(exactly = 0) { scorePersistencePort.findApprovedByUserIdAndCategoryType(any(), any()) }
-                    verify(exactly = 0) { scorePersistencePort.deleteById(any()) }
                     verify(exactly = 0) { scorePersistencePort.save(any()) }
                 }
             }

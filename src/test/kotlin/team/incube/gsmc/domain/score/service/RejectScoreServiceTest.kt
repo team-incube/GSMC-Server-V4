@@ -23,6 +23,7 @@ import team.incube.gsmc.domain.score.ScoreStatus
 import team.incube.gsmc.domain.score.port.out.ScorePersistencePort
 import team.incube.gsmc.domain.score.port.out.ScoreRejectionPersistencePort
 import team.incube.gsmc.domain.score.port.out.ScoreTotalCacheInvalidationPort
+import team.incube.gsmc.domain.score.service.support.ScoreReviewSupport
 import team.incube.gsmc.domain.user.UserRole
 import team.incube.gsmc.global.exception.ErrorCode
 import team.incube.gsmc.global.exception.GsmcException
@@ -45,6 +46,7 @@ class RejectScoreServiceTest :
                 scoreTotalCacheInvalidationPort,
                 memberUtil,
                 scoreRejectionPersistencePort,
+                ScoreReviewSupport(scorePersistencePort),
             )
 
         beforeEach {
@@ -196,6 +198,71 @@ class RejectScoreServiceTest :
                     val exception = shouldThrow<GsmcException> { service.execute(1L, "   ") }
 
                     exception.errorCode shouldBe ErrorCode.INVALID_REJECTION_REASON
+                }
+            }
+        }
+
+        Given("비누적 카테고리의 승인 점수를") {
+            val toeicCategory =
+                Category(
+                    categoryId = 2,
+                    weight = 1,
+                    categoryEnglishName = "TOEIC",
+                    categoryKoreanName = "TOEIC",
+                    categoryMaximumValue = 10,
+                    isAccumulated = false,
+                    evidenceType = EvidenceType.FILE,
+                    categoryType = CategoryType.TOEIC,
+                    calculationType = ScoreCalculationType.SCORE_BASED,
+                    conversionDivisor = 100,
+                )
+
+            fun toeicScore(
+                scoreId: Long,
+                status: ScoreStatus,
+            ) = score(status).copy(scoreId = scoreId, category = toeicCategory)
+
+            When("같은 카테고리에 다른 미승인 신청이 있는 상태에서 반려로 정정하면") {
+                Then("SCORE_UNAPPROVED_SUBMISSION_EXISTS 예외로 막고 저장하지 않는다") {
+                    every { memberUtil.getCurrentUserRole() } returns UserRole.TEACHER
+                    every { scorePersistencePort.findByIdForUpdate(2L) } returns toeicScore(2L, ScoreStatus.APPROVED)
+                    every {
+                        scorePersistencePort.findUnapprovedByUserIdAndCategoryType(10L, CategoryType.TOEIC)
+                    } returns toeicScore(3L, ScoreStatus.PENDING)
+
+                    val exception = shouldThrow<GsmcException> { service.execute(2L, "잘못 승인했습니다") }
+
+                    exception.errorCode shouldBe ErrorCode.SCORE_UNAPPROVED_SUBMISSION_EXISTS
+                    verify(exactly = 0) { scorePersistencePort.save(any()) }
+                }
+            }
+
+            When("반려로 정정하면") {
+                Then("가장 최근에 밀려난 이전 승인 점수를 APPROVED로 복구한다") {
+                    every { memberUtil.getCurrentUserRole() } returns UserRole.TEACHER
+                    every { scorePersistencePort.findByIdForUpdate(2L) } returns toeicScore(2L, ScoreStatus.APPROVED)
+                    every { scorePersistencePort.save(any()) } answers { firstArg() }
+                    every {
+                        scorePersistencePort.findUnapprovedByUserIdAndCategoryType(10L, CategoryType.TOEIC)
+                    } returns null
+                    every {
+                        scorePersistencePort.findApprovedByUserIdAndCategoryType(10L, CategoryType.TOEIC)
+                    } returns null
+                    every {
+                        scorePersistencePort.findLatestSupersededByUserIdAndCategoryType(10L, CategoryType.TOEIC)
+                    } returns toeicScore(1L, ScoreStatus.SUPERSEDED).copy(supersededAt = LocalDateTime.now())
+                    every { alertPersistencePort.save(any()) } answers { firstArg() }
+                    every { alertEventPublisherPort.publish(any()) } just runs
+
+                    service.execute(2L, "잘못 승인했습니다") shouldBe true
+
+                    verify(exactly = 1) {
+                        scorePersistencePort.save(
+                            match {
+                                it.scoreId == 1L && it.scoreStatus == ScoreStatus.APPROVED && it.supersededAt == null
+                            },
+                        )
+                    }
                 }
             }
         }
