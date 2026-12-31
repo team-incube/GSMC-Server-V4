@@ -2,15 +2,19 @@ package team.incube.gsmc.domain.score.adapter.out.persistence
 
 import com.querydsl.core.types.dsl.BooleanExpression
 import com.querydsl.jpa.impl.JPAQueryFactory
+import org.springframework.data.repository.findByIdOrNull
 import team.incube.gsmc.domain.score.ScoreRejection
+import team.incube.gsmc.domain.score.ScoreRejectionSnapshot
 import team.incube.gsmc.domain.score.SearchScoreRejectionsQuery
 import team.incube.gsmc.domain.score.adapter.out.persistence.entity.QScoreRejectionJpaEntity.scoreRejectionJpaEntity
+import team.incube.gsmc.domain.score.adapter.out.persistence.entity.ScoreRejectionJpaEntity
 import team.incube.gsmc.domain.score.adapter.out.persistence.entity.toDomain
 import team.incube.gsmc.domain.score.adapter.out.persistence.entity.toEntity
 import team.incube.gsmc.domain.score.adapter.out.persistence.repository.ScoreRejectionJpaRepository
 import team.incube.gsmc.domain.score.port.out.ScoreRejectionPersistencePort
 import team.incube.gsmc.global.annotation.PortDirection
 import team.incube.gsmc.global.annotation.adapter.Adapter
+import tools.jackson.databind.ObjectMapper
 import java.time.LocalDate
 
 /**
@@ -20,9 +24,15 @@ import java.time.LocalDate
 class ScoreRejectionPersistenceAdapter(
     private val scoreRejectionJpaRepository: ScoreRejectionJpaRepository,
     private val queryFactory: JPAQueryFactory,
+    private val objectMapper: ObjectMapper,
 ) : ScoreRejectionPersistencePort {
     override fun save(rejection: ScoreRejection): ScoreRejection =
-        scoreRejectionJpaRepository.save(rejection.toEntity()).toDomain()
+        scoreRejectionJpaRepository
+            .save(rejection.toEntity(rejection.snapshot?.let { objectMapper.writeValueAsString(it) }))
+            .toDomain()
+
+    override fun findById(rejectionId: Long): ScoreRejection? =
+        scoreRejectionJpaRepository.findByIdOrNull(rejectionId)?.toDomain()
 
     override fun updateLatestReasonByScoreId(
         scoreId: Long,
@@ -60,5 +70,15 @@ class ScoreRejectionPersistenceAdapter(
                 scoreRejectionJpaEntity.rejectedAt.lt(LocalDate.of(it + 1, 1, 1).atStartOfDay())
             },
             query.categoryType?.let { scoreRejectionJpaEntity.categoryType.eq(it) },
+            query.keyword?.let {
+                // MySQL 문자열 리터럴에서 역슬래시가 이스케이프로 해석되므로 '!'를 LIKE 이스케이프 문자로 쓴다.
+                val pattern = "%" + it.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
+                scoreRejectionJpaEntity.activityName
+                    .like(pattern, '!')
+                    .or(scoreRejectionJpaEntity.rejectionReason.like(pattern, '!'))
+            },
         )
+
+    private fun ScoreRejectionJpaEntity.toDomain(): ScoreRejection =
+        toDomain(snapshot?.let { objectMapper.readValue(it, ScoreRejectionSnapshot::class.java) })
 }
