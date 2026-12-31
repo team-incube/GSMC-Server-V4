@@ -94,7 +94,7 @@ class FilePersistenceAdapter(
     }
 
     override fun isLinkedToApprovedScore(fileId: Long): Boolean =
-        fileJpaRepository.existsByFileIdAndScoreScoreStatus(fileId, ScoreStatus.APPROVED)
+        fileJpaRepository.existsByFileIdAndScoreScoreStatusIn(fileId, ScoreStatus.LOCKED)
 
     override fun isLinkedToProject(fileId: Long): Boolean =
         entityManager

@@ -96,6 +96,9 @@ class ScoreJpaEntity(
     @Enumerated(EnumType.STRING)
     @Column(name = "competition_type", nullable = true, length = 40)
     val competitionType: AwardCompetitionType? = null,
+    /** 새 승인에 밀려 SUPERSEDED가 된 시각 — 복구 대상 선택 기준, 그 외 상태는 null */
+    @Column(name = "superseded_at", nullable = true)
+    val supersededAt: LocalDateTime? = null,
 ) {
     /** 최초 등록 일시 */
     @CreatedDate

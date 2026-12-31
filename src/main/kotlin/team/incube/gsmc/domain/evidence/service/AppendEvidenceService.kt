@@ -36,7 +36,7 @@ class AppendEvidenceService(
         val score = scorePersistencePort.findByIdForUpdate(scoreId)
         if (score == null || score.userId != userId) throw GsmcException(ErrorCode.SCORE_NOT_FOUND)
         if (score.evidence != null) throw GsmcException(ErrorCode.EVIDENCE_ALREADY_CONNECTED)
-        if (score.scoreStatus == ScoreStatus.APPROVED) throw GsmcException(ErrorCode.SCORE_NOT_MODIFIABLE)
+        if (score.scoreStatus in ScoreStatus.LOCKED) throw GsmcException(ErrorCode.SCORE_NOT_MODIFIABLE)
 
         val uniqueFileIds = fileIds.distinct()
         evidenceServiceSupport.validateAndFindFiles(uniqueFileIds, userId)

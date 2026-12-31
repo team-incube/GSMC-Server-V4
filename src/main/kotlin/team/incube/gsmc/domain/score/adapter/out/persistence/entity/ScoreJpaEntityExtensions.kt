@@ -40,6 +40,7 @@ fun ScoreJpaEntity.toDomain(
         activityDate = activityDate,
         activityPeriodPolicyVersion = activityPeriodPolicyVersion,
         competitionType = competitionType,
+        supersededAt = supersededAt,
     )
 
 /**
@@ -73,6 +74,7 @@ fun Score.toEntity(
         activityDate = activityDate,
         activityPeriodPolicyVersion = activityPeriodPolicyVersion,
         competitionType = competitionType,
+        supersededAt = supersededAt,
     ).apply {
         this.createdAt = this@toEntity.createdAt
         this.updatedAt = this@toEntity.updatedAt

@@ -71,7 +71,7 @@ interface ScorePersistencePort {
 
     /**
      * 특정 사용자가 특정 카테고리에 제출한 점수 요청 중 **아직 승인되지 않은** 건을 조회한다.
-     * 재제출 시 덮어쓸 기존 row를 찾는 데 사용한다.
+     * 재제출 시 덮어쓸 기존 row를 찾는 데 사용한다. 승인됐거나 새 승인에 밀려난([ScoreStatus.LOCKED]) 건은 제외한다.
      *
      * 비누적 카테고리는 승인 대기 중인 건이 사용자당 1건뿐이라 결과가 유일하다. 누적 카테고리는
      * 여러 건이 존재할 수 있어 결과가 임의의 1건이 되므로 호출하지 않는다
@@ -97,6 +97,19 @@ interface ScorePersistencePort {
      * @return 조건에 맞는 점수 요청, 없으면 null
      */
     fun findApprovedByUserIdAndCategoryType(
+        userId: Long,
+        categoryType: CategoryType,
+    ): Score?
+
+    /**
+     * 특정 사용자가 특정 카테고리에서 새 승인에 밀려난([ScoreStatus.SUPERSEDED]) 점수 중 가장 최근에 밀려난 건을 조회한다.
+     * 비누적 카테고리의 승인이 취소·반려될 때 다시 `APPROVED`로 복구할 점수를 찾는 데 사용한다.
+     *
+     * @param userId 조회할 사용자 ID
+     * @param categoryType 조회할 카테고리 유형
+     * @return 가장 최근에 밀려난 점수 요청, 없으면 null
+     */
+    fun findLatestSupersededByUserIdAndCategoryType(
         userId: Long,
         categoryType: CategoryType,
     ): Score?

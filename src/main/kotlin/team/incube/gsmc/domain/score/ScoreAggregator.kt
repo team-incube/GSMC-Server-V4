@@ -64,7 +64,7 @@ object ScoreAggregator {
         if (includeApprovedOnly) {
             allScores.filter { it.scoreStatus == ScoreStatus.APPROVED }
         } else {
-            allScores.filter { it.scoreStatus != ScoreStatus.REJECTED }
+            allScores.filter { it.scoreStatus != ScoreStatus.REJECTED && it.scoreStatus != ScoreStatus.SUPERSEDED }
         }
 
     /**

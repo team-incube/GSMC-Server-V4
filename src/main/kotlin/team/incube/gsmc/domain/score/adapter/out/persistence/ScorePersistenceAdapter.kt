@@ -1,5 +1,6 @@
 package team.incube.gsmc.domain.score.adapter.out.persistence
 
+import com.querydsl.core.types.OrderSpecifier
 import com.querydsl.core.types.Predicate
 import com.querydsl.core.types.dsl.BooleanExpression
 import com.querydsl.core.types.dsl.CaseBuilder
@@ -259,17 +260,30 @@ class ScorePersistenceAdapter(
     override fun findUnapprovedByUserIdAndCategoryType(
         userId: Long,
         categoryType: CategoryType,
-    ): Score? = findByUserIdAndCategoryType(userId, categoryType, scoreJpaEntity.scoreStatus.ne(ScoreStatus.APPROVED))
+    ): Score? = findByUserIdAndCategoryType(userId, categoryType, scoreJpaEntity.scoreStatus.notIn(ScoreStatus.LOCKED))
 
     override fun findApprovedByUserIdAndCategoryType(
         userId: Long,
         categoryType: CategoryType,
     ): Score? = findByUserIdAndCategoryType(userId, categoryType, scoreJpaEntity.scoreStatus.eq(ScoreStatus.APPROVED))
 
+    override fun findLatestSupersededByUserIdAndCategoryType(
+        userId: Long,
+        categoryType: CategoryType,
+    ): Score? =
+        findByUserIdAndCategoryType(
+            userId,
+            categoryType,
+            scoreJpaEntity.scoreStatus.eq(ScoreStatus.SUPERSEDED),
+            scoreJpaEntity.supersededAt.desc(),
+            scoreJpaEntity.scoreId.desc(),
+        )
+
     private fun findByUserIdAndCategoryType(
         userId: Long,
         categoryType: CategoryType,
         statusPredicate: Predicate,
+        vararg orders: OrderSpecifier<*>,
     ): Score? {
         val entity =
             queryFactory
@@ -284,7 +298,8 @@ class ScorePersistenceAdapter(
                     scoreJpaEntity.user.userId.eq(userId),
                     scoreJpaEntity.category.categoryType.eq(categoryType),
                     statusPredicate,
-                ).fetchFirst() ?: return null
+                ).apply { if (orders.isNotEmpty()) orderBy(*orders) }
+                .fetchFirst() ?: return null
 
         return entity.toDomain(findFilesByScoreId(entity.scoreId), findEvidenceFiles(entity))
     }
@@ -382,7 +397,7 @@ class ScorePersistenceAdapter(
     override fun isEvidenceLinkedToApprovedScore(evidenceId: Long): Boolean =
         scoreJpaRepository
             .findAllByEvidenceIdForUpdate(evidenceId)
-            .any { it.scoreStatus == ScoreStatus.APPROVED }
+            .any { it.scoreStatus in ScoreStatus.LOCKED }
 
     override fun unlinkProject(projectId: Long) {
         scoreJpaRepository.unlinkProject(projectId)
@@ -397,26 +412,37 @@ class ScorePersistenceAdapter(
      * 그냥 저장하면 INSERT가 커밋 시점으로 밀려 이 try 블록 밖에서 예외가 터지기 때문이다.
      *
      * 기존 점수면 승인 전환으로 슬롯 종류가 바뀌었을 때만 갱신한다.
+     *
+     * 새 승인에 밀려난(`SUPERSEDED`) 점수는 슬롯을 비운다. 여러 건이 쌓일 수 있고 인정 점수도 아니기 때문이다.
+     * 그 점수가 다시 `APPROVED`로 복구되면 슬롯이 없으므로 새로 점유하며, 그 사이 다른 승인이 자리를 차지했다면
+     * UNIQUE 위반으로 막힌다.
      */
     private fun syncUniqueSlot(
         scoreId: Long,
         score: Score,
         isNew: Boolean,
     ) {
+        if (score.scoreStatus == ScoreStatus.SUPERSEDED) {
+            releaseUniqueSlot(scoreId)
+            return
+        }
         val slotKind = ScoreSlotKind.of(score.scoreStatus)
+        val slot = ScoreUniqueSlotJpaEntity(scoreId, score.userId, score.category.categoryId, slotKind)
         try {
             if (isNew) {
-                scoreUniqueSlotJpaRepository.saveAndFlush(
-                    ScoreUniqueSlotJpaEntity(scoreId, score.userId, score.category.categoryId, slotKind),
-                )
+                scoreUniqueSlotJpaRepository.saveAndFlush(slot)
             } else {
-                queryFactory
-                    .update(scoreUniqueSlotJpaEntity)
-                    .set(scoreUniqueSlotJpaEntity.slotKind, slotKind)
-                    .where(
-                        scoreUniqueSlotJpaEntity.scoreId.eq(scoreId),
-                        scoreUniqueSlotJpaEntity.slotKind.ne(slotKind),
-                    ).execute()
+                val updated =
+                    queryFactory
+                        .update(scoreUniqueSlotJpaEntity)
+                        .set(scoreUniqueSlotJpaEntity.slotKind, slotKind)
+                        .where(
+                            scoreUniqueSlotJpaEntity.scoreId.eq(scoreId),
+                            scoreUniqueSlotJpaEntity.slotKind.ne(slotKind),
+                        ).execute()
+                if (updated == 0L && !scoreUniqueSlotJpaRepository.existsById(scoreId)) {
+                    scoreUniqueSlotJpaRepository.saveAndFlush(slot)
+                }
             }
         } catch (e: DataIntegrityViolationException) {
             throw GsmcException(ErrorCode.SCORE_ALREADY_EXISTS)
