@@ -37,6 +37,8 @@ import java.time.LocalDateTime
  * @param competitionType 수상경력([team.incube.gsmc.domain.category.CategoryType.AWARD]) 점수의 대회 종류 —
  * 그 외 카테고리이거나 입력하지 않은 경우, 이 필드가 생기기 전에 저장된 점수는 null
  * @param supersededAt 비누적 카테고리에서 새 승인에 밀려 [ScoreStatus.SUPERSEDED]가 된 시각 — 복구 대상을 고르는 기준이며, 그 외 상태는 null
+ * @param reviewedAt 교사가 마지막으로 승인·반려를 결정한 시각 — 수정·재제출·심사 취소로 바뀌지 않으며, 이 필드가 생기기 전에 심사된 점수는 null
+ * @param version 제출·심사 버전 — 기존 행을 저장할 때마다 1씩 올라, 오래된 화면에서 보낸 심사 요청을 가려낸다
  * @see ScoreStatus
  */
 data class Score(
@@ -58,6 +60,8 @@ data class Score(
     val activityPeriodPolicyVersion: String? = null,
     val competitionType: AwardCompetitionType? = null,
     val supersededAt: LocalDateTime? = null,
+    val reviewedAt: LocalDateTime? = null,
+    val version: Long = 0,
 ) : ScoreCalculationSource {
     /** 직접 첨부된 첫 번째 파일. 파일을 하나만 받던 시절의 GraphQL `Score.file` 호환용이다. */
     val file: File?

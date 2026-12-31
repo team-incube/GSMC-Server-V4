@@ -370,7 +370,9 @@ class ScorePersistenceAdapter(
         val evidence = score.evidence?.let { entityManager.getReference(EvidenceJpaEntity::class.java, it.evidenceId) }
         val project = score.projectId?.let { entityManager.getReference(ProjectJpaEntity::class.java, it) }
 
-        val saved = scoreJpaRepository.save(score.toEntity(user, category, evidence, project))
+        // 학생 수정·재제출과 교사 심사가 모두 이 경로로 저장되므로, 여기서 버전을 올려 오래된 심사 요청을 가려낸다
+        val version = if (isNew) 0L else score.version + 1
+        val saved = scoreJpaRepository.save(score.copy(version = version).toEntity(user, category, evidence, project))
         if (!score.category.isAccumulated) {
             syncUniqueSlot(saved.scoreId, score, isNew)
         }
@@ -378,6 +380,7 @@ class ScorePersistenceAdapter(
             scoreId = saved.scoreId,
             createdAt = saved.createdAt,
             updatedAt = saved.updatedAt,
+            version = version,
         )
     }
 
