@@ -1,5 +1,6 @@
 package team.incube.gsmc.domain.score.adapter.out.persistence
 
+import com.querydsl.core.types.OrderSpecifier
 import com.querydsl.core.types.Predicate
 import com.querydsl.core.types.dsl.BooleanExpression
 import com.querydsl.core.types.dsl.CaseBuilder
@@ -9,6 +10,7 @@ import org.springframework.dao.DataIntegrityViolationException
 import team.incube.gsmc.domain.category.CategoryType
 import team.incube.gsmc.domain.category.adapter.out.persistence.entity.CategoryJpaEntity
 import team.incube.gsmc.domain.evidence.adapter.out.persistence.entity.EvidenceJpaEntity
+import team.incube.gsmc.domain.evidence.adapter.out.persistence.entity.QEvidenceJpaEntity
 import team.incube.gsmc.domain.file.File
 import team.incube.gsmc.domain.file.adapter.out.persistence.entity.QFileJpaEntity.fileJpaEntity
 import team.incube.gsmc.domain.file.adapter.out.persistence.entity.toDomain
@@ -20,6 +22,7 @@ import team.incube.gsmc.domain.score.ScoreCalculationRow
 import team.incube.gsmc.domain.score.ScoreStatus
 import team.incube.gsmc.domain.score.SearchPendingScoresQuery
 import team.incube.gsmc.domain.score.SearchRejectedScoresQuery
+import team.incube.gsmc.domain.score.SearchReviewScoresQuery
 import team.incube.gsmc.domain.score.adapter.out.persistence.entity.QScoreJpaEntity.scoreJpaEntity
 import team.incube.gsmc.domain.score.adapter.out.persistence.entity.QScoreUniqueSlotJpaEntity.scoreUniqueSlotJpaEntity
 import team.incube.gsmc.domain.score.adapter.out.persistence.entity.ScoreJpaEntity
@@ -47,6 +50,9 @@ private val projectScorePriority =
         .then(2)
         .otherwise(3)
 
+/** 심사 점수 검색에서 증빙자료 조건을 걸기 위한 left join 별칭 */
+private val reviewEvidence = QEvidenceJpaEntity("reviewEvidence")
+
 /**
  * 점수 요청 영속성 처리를 담당하는 아웃바운드 어댑터 클래스입니다.
  * [ScorePersistencePort]를 구현하며, QueryDSL로 user/category/evidence를 fetch join하여 조회합니다.
@@ -62,6 +68,7 @@ private val projectScorePriority =
  * [findByIdForUpdate]는 비관적 락 조회로, [ScoreJpaRepository]의 fetch join 없는 락 쿼리로 `score_tb`
  * 행만 잠근 뒤 [findById]와 동일한 방식(연관 데이터 지연 로딩 + 별도 파일 조회)으로 도메인 객체를 조립합니다.
  */
+
 @Adapter(direction = PortDirection.OUTBOUND)
 class ScorePersistenceAdapter(
     private val queryFactory: JPAQueryFactory,
@@ -182,6 +189,34 @@ class ScorePersistenceAdapter(
             .where(*buildPendingConditions(query).toTypedArray())
             .fetchOne() ?: 0L
 
+    override fun findAllReviewBySearchCondition(query: SearchReviewScoresQuery): List<Score> {
+        val entities =
+            queryFactory
+                .selectFrom(scoreJpaEntity)
+                .join(scoreJpaEntity.user)
+                .join(scoreJpaEntity.category)
+                .fetchJoin()
+                .leftJoin(scoreJpaEntity.evidence, reviewEvidence)
+                .fetchJoin()
+                .where(*buildReviewConditions(query).toTypedArray())
+                .orderBy(scoreJpaEntity.updatedAt.desc(), scoreJpaEntity.scoreId.desc())
+                .offset(query.page.toLong() * query.limit)
+                .limit(query.limit.toLong())
+                .fetch()
+
+        return toDomainsWithFiles(entities)
+    }
+
+    override fun countReviewBySearchCondition(query: SearchReviewScoresQuery): Long =
+        queryFactory
+            .select(scoreJpaEntity.count())
+            .from(scoreJpaEntity)
+            .join(scoreJpaEntity.user)
+            .join(scoreJpaEntity.category)
+            .leftJoin(scoreJpaEntity.evidence, reviewEvidence)
+            .where(*buildReviewConditions(query).toTypedArray())
+            .fetchOne() ?: 0L
+
     override fun findAllRejectedBySearchCondition(query: SearchRejectedScoresQuery): List<Score> {
         val entities =
             queryFactory
@@ -234,6 +269,26 @@ class ScorePersistenceAdapter(
             query.categoryType?.let { categoryTypeCondition(it) },
         )
 
+    /**
+     * 심사 점수 검색 조건 — 이름과 검색어는 부분 일치다. QueryDSL의 `contains`는 `%`·`_`를 이스케이프해
+     * 검색어에 들어간 와일드카드 문자를 글자 그대로 찾는다. 증빙자료 조건은 별칭을 붙인 left join([reviewEvidence])으로
+     * 걸어, 경로 탐색이 암묵적 inner join이 되어 증빙자료가 없는 점수가 빠지지 않게 한다.
+     */
+    private fun buildReviewConditions(query: SearchReviewScoresQuery): List<BooleanExpression> =
+        listOfNotNull(
+            scoreJpaEntity.scoreStatus.`in`(query.statuses),
+            query.grade?.let { scoreJpaEntity.user.userGrade.eq(it) },
+            query.classNumber?.let { scoreJpaEntity.user.userClassNumber.eq(it) },
+            query.name?.let { scoreJpaEntity.user.userName.contains(it) },
+            query.categoryType?.let { categoryTypeCondition(it) },
+            query.keyword?.let { keyword ->
+                scoreJpaEntity.activityName
+                    .contains(keyword)
+                    .or(reviewEvidence.evidenceTitle.contains(keyword))
+                    .or(reviewEvidence.evidenceContent.contains(keyword))
+            },
+        )
+
     private fun categoryTypeCondition(categoryType: CategoryType): BooleanExpression =
         when (categoryType) {
             CategoryType.JLPT, CategoryType.JPT -> {
@@ -259,17 +314,30 @@ class ScorePersistenceAdapter(
     override fun findUnapprovedByUserIdAndCategoryType(
         userId: Long,
         categoryType: CategoryType,
-    ): Score? = findByUserIdAndCategoryType(userId, categoryType, scoreJpaEntity.scoreStatus.ne(ScoreStatus.APPROVED))
+    ): Score? = findByUserIdAndCategoryType(userId, categoryType, scoreJpaEntity.scoreStatus.notIn(ScoreStatus.LOCKED))
 
     override fun findApprovedByUserIdAndCategoryType(
         userId: Long,
         categoryType: CategoryType,
     ): Score? = findByUserIdAndCategoryType(userId, categoryType, scoreJpaEntity.scoreStatus.eq(ScoreStatus.APPROVED))
 
+    override fun findLatestSupersededByUserIdAndCategoryType(
+        userId: Long,
+        categoryType: CategoryType,
+    ): Score? =
+        findByUserIdAndCategoryType(
+            userId,
+            categoryType,
+            scoreJpaEntity.scoreStatus.eq(ScoreStatus.SUPERSEDED),
+            scoreJpaEntity.supersededAt.desc(),
+            scoreJpaEntity.scoreId.desc(),
+        )
+
     private fun findByUserIdAndCategoryType(
         userId: Long,
         categoryType: CategoryType,
         statusPredicate: Predicate,
+        vararg orders: OrderSpecifier<*>,
     ): Score? {
         val entity =
             queryFactory
@@ -284,7 +352,8 @@ class ScorePersistenceAdapter(
                     scoreJpaEntity.user.userId.eq(userId),
                     scoreJpaEntity.category.categoryType.eq(categoryType),
                     statusPredicate,
-                ).fetchFirst() ?: return null
+                ).apply { if (orders.isNotEmpty()) orderBy(*orders) }
+                .fetchFirst() ?: return null
 
         return entity.toDomain(findFilesByScoreId(entity.scoreId), findEvidenceFiles(entity))
     }
@@ -355,7 +424,9 @@ class ScorePersistenceAdapter(
         val evidence = score.evidence?.let { entityManager.getReference(EvidenceJpaEntity::class.java, it.evidenceId) }
         val project = score.projectId?.let { entityManager.getReference(ProjectJpaEntity::class.java, it) }
 
-        val saved = scoreJpaRepository.save(score.toEntity(user, category, evidence, project))
+        // 학생 수정·재제출과 교사 심사가 모두 이 경로로 저장되므로, 여기서 버전을 올려 오래된 심사 요청을 가려낸다
+        val version = if (isNew) 0L else score.version + 1
+        val saved = scoreJpaRepository.save(score.copy(version = version).toEntity(user, category, evidence, project))
         if (!score.category.isAccumulated) {
             syncUniqueSlot(saved.scoreId, score, isNew)
         }
@@ -363,6 +434,7 @@ class ScorePersistenceAdapter(
             scoreId = saved.scoreId,
             createdAt = saved.createdAt,
             updatedAt = saved.updatedAt,
+            version = version,
         )
     }
 
@@ -382,7 +454,7 @@ class ScorePersistenceAdapter(
     override fun isEvidenceLinkedToApprovedScore(evidenceId: Long): Boolean =
         scoreJpaRepository
             .findAllByEvidenceIdForUpdate(evidenceId)
-            .any { it.scoreStatus == ScoreStatus.APPROVED }
+            .any { it.scoreStatus in ScoreStatus.LOCKED }
 
     override fun unlinkProject(projectId: Long) {
         scoreJpaRepository.unlinkProject(projectId)
@@ -397,26 +469,37 @@ class ScorePersistenceAdapter(
      * 그냥 저장하면 INSERT가 커밋 시점으로 밀려 이 try 블록 밖에서 예외가 터지기 때문이다.
      *
      * 기존 점수면 승인 전환으로 슬롯 종류가 바뀌었을 때만 갱신한다.
+     *
+     * 새 승인에 밀려난(`SUPERSEDED`) 점수는 슬롯을 비운다. 여러 건이 쌓일 수 있고 인정 점수도 아니기 때문이다.
+     * 그 점수가 다시 `APPROVED`로 복구되면 슬롯이 없으므로 새로 점유하며, 그 사이 다른 승인이 자리를 차지했다면
+     * UNIQUE 위반으로 막힌다.
      */
     private fun syncUniqueSlot(
         scoreId: Long,
         score: Score,
         isNew: Boolean,
     ) {
+        if (score.scoreStatus == ScoreStatus.SUPERSEDED) {
+            releaseUniqueSlot(scoreId)
+            return
+        }
         val slotKind = ScoreSlotKind.of(score.scoreStatus)
+        val slot = ScoreUniqueSlotJpaEntity(scoreId, score.userId, score.category.categoryId, slotKind)
         try {
             if (isNew) {
-                scoreUniqueSlotJpaRepository.saveAndFlush(
-                    ScoreUniqueSlotJpaEntity(scoreId, score.userId, score.category.categoryId, slotKind),
-                )
+                scoreUniqueSlotJpaRepository.saveAndFlush(slot)
             } else {
-                queryFactory
-                    .update(scoreUniqueSlotJpaEntity)
-                    .set(scoreUniqueSlotJpaEntity.slotKind, slotKind)
-                    .where(
-                        scoreUniqueSlotJpaEntity.scoreId.eq(scoreId),
-                        scoreUniqueSlotJpaEntity.slotKind.ne(slotKind),
-                    ).execute()
+                val updated =
+                    queryFactory
+                        .update(scoreUniqueSlotJpaEntity)
+                        .set(scoreUniqueSlotJpaEntity.slotKind, slotKind)
+                        .where(
+                            scoreUniqueSlotJpaEntity.scoreId.eq(scoreId),
+                            scoreUniqueSlotJpaEntity.slotKind.ne(slotKind),
+                        ).execute()
+                if (updated == 0L && !scoreUniqueSlotJpaRepository.existsById(scoreId)) {
+                    scoreUniqueSlotJpaRepository.saveAndFlush(slot)
+                }
             }
         } catch (e: DataIntegrityViolationException) {
             throw GsmcException(ErrorCode.SCORE_ALREADY_EXISTS)

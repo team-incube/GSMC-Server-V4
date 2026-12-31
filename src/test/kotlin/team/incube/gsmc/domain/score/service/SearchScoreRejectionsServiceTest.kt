@@ -54,6 +54,31 @@ class SearchScoreRejectionsServiceTest :
                     result.totalPages shouldBe 3
                 }
             }
+            When("검색어 앞뒤에 공백이 있으면") {
+                Then("공백을 뺀 검색어로 목록과 전체 건수를 같은 조건으로 조회한다") {
+                    val normalized = SearchScoreRejectionsQuery(null, null, 20, 0, "대회")
+                    every { scoreRejectionPersistencePort.findAllBySearchCondition(normalized) } returns emptyList()
+                    every { scoreRejectionPersistencePort.countBySearchCondition(normalized) } returns 0L
+
+                    service.execute(SearchScoreRejectionsQuery(null, null, 20, 0, "  대회  ")).totalElements shouldBe 0L
+                }
+            }
+            When("검색어가 공백뿐이면") {
+                Then("검색어 없이 조회한다") {
+                    val normalized = SearchScoreRejectionsQuery(null, null, 20, 0, null)
+                    every { scoreRejectionPersistencePort.findAllBySearchCondition(normalized) } returns emptyList()
+                    every { scoreRejectionPersistencePort.countBySearchCondition(normalized) } returns 0L
+
+                    service.execute(SearchScoreRejectionsQuery(null, null, 20, 0, "   ")).totalPages shouldBe 0
+                }
+            }
+            When("검색어가 100자를 넘으면") {
+                Then("INVALID_SEARCH_KEYWORD 예외가 발생한다") {
+                    shouldThrow<GsmcException> {
+                        service.execute(SearchScoreRejectionsQuery(null, null, 20, 0, "가".repeat(101)))
+                    }.errorCode shouldBe ErrorCode.INVALID_SEARCH_KEYWORD
+                }
+            }
             When("페이지 번호가 음수면") {
                 Then("INVALID_PAGE 예외가 발생한다") {
                     shouldThrow<GsmcException> { service.execute(SearchScoreRejectionsQuery(null, null, 20, -1)) }

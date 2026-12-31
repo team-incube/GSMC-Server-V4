@@ -17,12 +17,15 @@ import team.incube.gsmc.domain.category.Category
 import team.incube.gsmc.domain.category.CategoryType
 import team.incube.gsmc.domain.category.EvidenceType
 import team.incube.gsmc.domain.category.ScoreCalculationType
+import team.incube.gsmc.domain.score.ReviewScoreCommand
 import team.incube.gsmc.domain.score.Score
 import team.incube.gsmc.domain.score.ScoreRejection
 import team.incube.gsmc.domain.score.ScoreStatus
 import team.incube.gsmc.domain.score.port.out.ScorePersistencePort
 import team.incube.gsmc.domain.score.port.out.ScoreRejectionPersistencePort
+import team.incube.gsmc.domain.score.port.out.ScoreReviewHistoryPersistencePort
 import team.incube.gsmc.domain.score.port.out.ScoreTotalCacheInvalidationPort
+import team.incube.gsmc.domain.score.service.support.ScoreReviewSupport
 import team.incube.gsmc.domain.user.UserRole
 import team.incube.gsmc.global.exception.ErrorCode
 import team.incube.gsmc.global.exception.GsmcException
@@ -37,6 +40,7 @@ class RejectScoreServiceTest :
         val scoreTotalCacheInvalidationPort = mockk<ScoreTotalCacheInvalidationPort>()
         val memberUtil = mockk<MemberUtil>()
         val scoreRejectionPersistencePort = mockk<ScoreRejectionPersistencePort>()
+        val scoreReviewHistoryPersistencePort = mockk<ScoreReviewHistoryPersistencePort>()
         val service =
             RejectScoreService(
                 scorePersistencePort,
@@ -45,6 +49,7 @@ class RejectScoreServiceTest :
                 scoreTotalCacheInvalidationPort,
                 memberUtil,
                 scoreRejectionPersistencePort,
+                ScoreReviewSupport(scorePersistencePort, scoreReviewHistoryPersistencePort, memberUtil),
             )
 
         beforeEach {
@@ -52,6 +57,8 @@ class RejectScoreServiceTest :
             every { scoreTotalCacheInvalidationPort.invalidate(any()) } just runs
             every { scoreRejectionPersistencePort.save(any()) } answers { firstArg() }
             every { scoreRejectionPersistencePort.updateLatestReasonByScoreId(any(), any()) } just runs
+            every { scoreReviewHistoryPersistencePort.save(any()) } answers { firstArg() }
+            every { memberUtil.getCurrentUserId() } returns 99L
         }
 
         fun score(status: ScoreStatus) =
@@ -95,7 +102,11 @@ class RejectScoreServiceTest :
                     result shouldBe true
                     verify(exactly = 1) {
                         scorePersistencePort.save(
-                            match { it.scoreStatus == ScoreStatus.REJECTED && it.rejectionReason == "증빙자료가 부족합니다" },
+                            match {
+                                it.scoreStatus == ScoreStatus.REJECTED &&
+                                    it.rejectionReason == "증빙자료가 부족합니다" &&
+                                    it.reviewedAt != null
+                            },
                         )
                     }
                     verify(exactly = 1) {
@@ -196,6 +207,109 @@ class RejectScoreServiceTest :
                     val exception = shouldThrow<GsmcException> { service.execute(1L, "   ") }
 
                     exception.errorCode shouldBe ErrorCode.INVALID_REJECTION_REASON
+                }
+            }
+        }
+
+        Given("비누적 카테고리의 승인 점수를") {
+            val toeicCategory =
+                Category(
+                    categoryId = 2,
+                    weight = 1,
+                    categoryEnglishName = "TOEIC",
+                    categoryKoreanName = "TOEIC",
+                    categoryMaximumValue = 10,
+                    isAccumulated = false,
+                    evidenceType = EvidenceType.FILE,
+                    categoryType = CategoryType.TOEIC,
+                    calculationType = ScoreCalculationType.SCORE_BASED,
+                    conversionDivisor = 100,
+                )
+
+            fun toeicScore(
+                scoreId: Long,
+                status: ScoreStatus,
+            ) = score(status).copy(scoreId = scoreId, category = toeicCategory, version = 5L)
+
+            val correction = ReviewScoreCommand(ScoreStatus.APPROVED, 5L)
+
+            When("확인 값 없이 반려로 정정하면") {
+                Then("INVALID_SCORE_REVIEW_INPUT 예외로 막는다") {
+                    every { memberUtil.getCurrentUserRole() } returns UserRole.TEACHER
+                    every { scorePersistencePort.findByIdForUpdate(2L) } returns toeicScore(2L, ScoreStatus.APPROVED)
+
+                    val exception = shouldThrow<GsmcException> { service.execute(2L, "잘못 승인했습니다") }
+
+                    exception.errorCode shouldBe ErrorCode.INVALID_SCORE_REVIEW_INPUT
+                    verify(exactly = 0) { scorePersistencePort.save(any()) }
+                }
+            }
+
+            When("다른 교사가 먼저 처리해 버전이 바뀐 상태에서 반려로 정정하면") {
+                Then("SCORE_REVIEW_CONFLICT 예외로 막는다") {
+                    every { memberUtil.getCurrentUserRole() } returns UserRole.TEACHER
+                    every {
+                        scorePersistencePort.findByIdForUpdate(2L)
+                    } returns toeicScore(2L, ScoreStatus.APPROVED).copy(version = 6L)
+
+                    val exception = shouldThrow<GsmcException> { service.execute(2L, "잘못 승인했습니다", correction) }
+
+                    exception.errorCode shouldBe ErrorCode.SCORE_REVIEW_CONFLICT
+                    verify(exactly = 0) { scorePersistencePort.save(any()) }
+                }
+            }
+
+            When("같은 카테고리에 다른 미승인 신청이 있는 상태에서 반려로 정정하면") {
+                Then("SCORE_UNAPPROVED_SUBMISSION_EXISTS 예외로 막고 저장하지 않는다") {
+                    every { memberUtil.getCurrentUserRole() } returns UserRole.TEACHER
+                    every { scorePersistencePort.findByIdForUpdate(2L) } returns toeicScore(2L, ScoreStatus.APPROVED)
+                    every {
+                        scorePersistencePort.findUnapprovedByUserIdAndCategoryType(10L, CategoryType.TOEIC)
+                    } returns toeicScore(3L, ScoreStatus.PENDING)
+
+                    val exception = shouldThrow<GsmcException> { service.execute(2L, "잘못 승인했습니다", correction) }
+
+                    exception.errorCode shouldBe ErrorCode.SCORE_UNAPPROVED_SUBMISSION_EXISTS
+                    verify(exactly = 0) { scorePersistencePort.save(any()) }
+                }
+            }
+
+            When("반려로 정정하면") {
+                Then("가장 최근에 밀려난 이전 승인 점수를 APPROVED로 복구한다") {
+                    every { memberUtil.getCurrentUserRole() } returns UserRole.TEACHER
+                    every { scorePersistencePort.findByIdForUpdate(2L) } returns toeicScore(2L, ScoreStatus.APPROVED)
+                    every { scorePersistencePort.save(any()) } answers { firstArg() }
+                    every {
+                        scorePersistencePort.findUnapprovedByUserIdAndCategoryType(10L, CategoryType.TOEIC)
+                    } returns null
+                    every {
+                        scorePersistencePort.findApprovedByUserIdAndCategoryType(10L, CategoryType.TOEIC)
+                    } returns null
+                    every {
+                        scorePersistencePort.findLatestSupersededByUserIdAndCategoryType(10L, CategoryType.TOEIC)
+                    } returns toeicScore(1L, ScoreStatus.SUPERSEDED).copy(supersededAt = LocalDateTime.now())
+                    every { alertPersistencePort.save(any()) } answers { firstArg() }
+                    every { alertEventPublisherPort.publish(any()) } just runs
+
+                    service.execute(2L, "잘못 승인했습니다", correction) shouldBe true
+
+                    verify(exactly = 1) {
+                        scorePersistencePort.save(
+                            match {
+                                it.scoreId == 1L && it.scoreStatus == ScoreStatus.APPROVED && it.supersededAt == null
+                            },
+                        )
+                    }
+                    verify(exactly = 1) {
+                        scoreReviewHistoryPersistencePort.save(
+                            match {
+                                it.fromStatus == ScoreStatus.APPROVED &&
+                                    it.toStatus == ScoreStatus.REJECTED &&
+                                    it.reason == "잘못 승인했습니다" &&
+                                    it.submissionVersion == 5L
+                            },
+                        )
+                    }
                 }
             }
         }

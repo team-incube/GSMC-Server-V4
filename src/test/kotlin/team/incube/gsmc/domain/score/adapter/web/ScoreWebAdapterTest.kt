@@ -15,6 +15,7 @@ import team.incube.gsmc.domain.score.port.`in`.AppendMyScoreOnlyUseCase
 import team.incube.gsmc.domain.score.port.`in`.AppendMyScoreWithFileUseCase
 import team.incube.gsmc.domain.score.port.`in`.AppendMyScoreWithValueUseCase
 import team.incube.gsmc.domain.score.port.`in`.ApproveScoreUseCase
+import team.incube.gsmc.domain.score.port.`in`.CancelScoreReviewUseCase
 import team.incube.gsmc.domain.score.port.`in`.FetchMemberPendingScoresUseCase
 import team.incube.gsmc.domain.score.port.`in`.FetchMyPercentInClassUseCase
 import team.incube.gsmc.domain.score.port.`in`.FetchMyPercentInGradeUseCase
@@ -61,6 +62,7 @@ class ScoreWebAdapterTest :
                 mockk<ApproveScoreUseCase>(),
                 mockk<RejectScoreUseCase>(),
                 mockk<RemoveScoreUseCase>(),
+                mockk<CancelScoreReviewUseCase>(),
             )
 
         Given("회원별 대기 정보 쿼리를 호출하면") {

@@ -4,12 +4,14 @@ import org.springframework.transaction.annotation.Transactional
 import team.incube.gsmc.domain.alert.Alert
 import team.incube.gsmc.domain.alert.port.out.AlertEventPublisherPort
 import team.incube.gsmc.domain.alert.port.out.AlertPersistencePort
+import team.incube.gsmc.domain.score.ReviewScoreCommand
 import team.incube.gsmc.domain.score.ScoreRejection
 import team.incube.gsmc.domain.score.ScoreStatus
 import team.incube.gsmc.domain.score.port.`in`.RejectScoreUseCase
 import team.incube.gsmc.domain.score.port.out.ScorePersistencePort
 import team.incube.gsmc.domain.score.port.out.ScoreRejectionPersistencePort
 import team.incube.gsmc.domain.score.port.out.ScoreTotalCacheInvalidationPort
+import team.incube.gsmc.domain.score.service.support.ScoreReviewSupport
 import team.incube.gsmc.global.annotation.PortDirection
 import team.incube.gsmc.global.annotation.port.Port
 import team.incube.gsmc.global.exception.ErrorCode
@@ -29,6 +31,9 @@ private const val MAX_REJECTION_REASON_LENGTH = 500
  * `REJECTED`인 점수를 다시 거절하는 경우, 거절 사유가 기존과 다르면 사유만 갱신해 저장하고 같으면
  * 저장 없이 끝낸다. 반려할 때마다 [ScoreRejectionPersistencePort]에 반려 사례를 남기며, 사유만 고친 경우에는
  * 새 사례를 만들지 않고 가장 최근 사례의 사유를 고친다. 어느 쪽이든 알림 저장·SSE 발행·캐시 무효화는 스킵해 알림이 중복 생성되지 않는다.
+ * 승인된 점수를 반려로 정정할 때는 확인한 상태·버전이 필요하고, 반려 사유를 정정 사유로 감사 이력에 남긴다.
+ * 승인이었던 비누적 점수를 반려하면 [ScoreReviewSupport.restoreSuperseded]로 이전 승인 점수를 복구한다.
+ * 대체된(`SUPERSEDED`) 점수는 반려할 수 없다. 반려 시각은 [team.incube.gsmc.domain.score.Score.reviewedAt]에 남긴다.
  * 알림 저장 직후 [AlertEventPublisherPort]로 SSE 실시간 전달을 요청하지만, 실제 전송은 이 트랜잭션이
  * Commit된 이후에만 이뤄진다.
  */
@@ -40,11 +45,13 @@ class RejectScoreService(
     private val scoreTotalCacheInvalidationPort: ScoreTotalCacheInvalidationPort,
     private val memberUtil: MemberUtil,
     private val scoreRejectionPersistencePort: ScoreRejectionPersistencePort,
+    private val scoreReviewSupport: ScoreReviewSupport,
 ) : RejectScoreUseCase {
     @Transactional
     override fun execute(
         scoreId: Long,
         rejectionReason: String,
+        command: ReviewScoreCommand,
     ): Boolean {
         memberUtil.requireTeacherOrAbove()
         if (rejectionReason.isBlank() || rejectionReason.length > MAX_REJECTION_REASON_LENGTH) {
@@ -60,8 +67,16 @@ class RejectScoreService(
             return true
         }
 
-        scorePersistencePort.save(score.copy(scoreStatus = ScoreStatus.REJECTED, rejectionReason = rejectionReason))
-        scoreRejectionPersistencePort.save(ScoreRejection.of(score, rejectionReason, LocalDateTime.now()))
+        val isCorrection = score.scoreStatus == ScoreStatus.APPROVED
+        scoreReviewSupport.verifyExpectation(score, command, required = isCorrection)
+        scoreReviewSupport.ensureRevocable(score)
+        val now = LocalDateTime.now()
+        scorePersistencePort.save(
+            score.copy(scoreStatus = ScoreStatus.REJECTED, rejectionReason = rejectionReason, reviewedAt = now),
+        )
+        scoreRejectionPersistencePort.save(ScoreRejection.of(score, rejectionReason, now))
+        scoreReviewSupport.restoreSuperseded(score)
+        if (isCorrection) scoreReviewSupport.recordHistory(score, ScoreStatus.REJECTED, rejectionReason)
 
         scoreTotalCacheInvalidationPort.invalidate(score.userId)
         val savedAlert =

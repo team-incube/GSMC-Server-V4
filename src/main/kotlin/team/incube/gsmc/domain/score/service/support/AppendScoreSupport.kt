@@ -109,7 +109,7 @@ class AppendScoreSupport(
             scorePersistencePort
                 .findUnapprovedByUserIdAndCategoryType(userId, category.categoryType)
                 ?.let { scorePersistencePort.findByIdForUpdate(it.scoreId) }
-                ?.takeIf { it.scoreStatus != ScoreStatus.APPROVED }
+                ?.takeIf { it.scoreStatus !in ScoreStatus.LOCKED }
                 ?.let { return it }
         }
 
