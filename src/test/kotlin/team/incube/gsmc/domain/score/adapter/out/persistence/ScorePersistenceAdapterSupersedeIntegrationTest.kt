@@ -1,5 +1,6 @@
 package team.incube.gsmc.domain.score.adapter.out.persistence
 
+import io.mockk.mockk
 import jakarta.persistence.EntityManager
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -17,6 +18,7 @@ import team.incube.gsmc.domain.score.Score
 import team.incube.gsmc.domain.score.ScoreStatus
 import team.incube.gsmc.domain.score.service.support.ScoreReviewSupport
 import team.incube.gsmc.global.config.QueryDslConfig
+import java.time.LocalDateTime
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
@@ -26,7 +28,7 @@ import kotlin.test.assertNull
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import(ScorePersistenceAdapter::class, ScoreReviewSupport::class, QueryDslConfig::class)
+@Import(ScorePersistenceAdapter::class, QueryDslConfig::class)
 @Testcontainers
 class ScorePersistenceAdapterSupersedeIntegrationTest {
     companion object {
@@ -39,8 +41,8 @@ class ScorePersistenceAdapterSupersedeIntegrationTest {
     @Autowired
     private lateinit var adapter: ScorePersistenceAdapter
 
-    @Autowired
-    private lateinit var support: ScoreReviewSupport
+    // 승인 교체·복구는 이력 저장·현재 사용자 조회를 쓰지 않는다
+    private val support by lazy { ScoreReviewSupport(adapter, mockk(), mockk()) }
 
     @Autowired
     private lateinit var jdbc: JdbcTemplate
@@ -116,6 +118,23 @@ class ScorePersistenceAdapterSupersedeIntegrationTest {
 
         assertStatus(a, ScoreStatus.SUPERSEDED)
         assertStatus(b, ScoreStatus.APPROVED)
+    }
+
+    @Test
+    fun `기존 행을 저장할 때마다 버전이 오르고 결정 시각이 보존된다`() {
+        val id = adapter.save(template.copy(scoreStatus = ScoreStatus.PENDING)).scoreId
+        flushAndClear()
+        assertEquals(0L, adapter.findById(id)!!.version)
+
+        val reviewedAt = LocalDateTime.of(2026, 12, 30, 10, 0)
+        val pending = adapter.findById(id)!!
+        val saved = adapter.save(pending.copy(scoreStatus = ScoreStatus.REJECTED, reviewedAt = reviewedAt))
+        flushAndClear()
+
+        val found = adapter.findById(id)!!
+        assertEquals(1L, saved.version)
+        assertEquals(1L, found.version)
+        assertEquals(reviewedAt, found.reviewedAt)
     }
 
     /** 새 신청을 만들어 승인하고 ID를 반환한다. */

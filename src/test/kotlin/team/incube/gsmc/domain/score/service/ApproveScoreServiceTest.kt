@@ -17,9 +17,12 @@ import team.incube.gsmc.domain.category.Category
 import team.incube.gsmc.domain.category.CategoryType
 import team.incube.gsmc.domain.category.EvidenceType
 import team.incube.gsmc.domain.category.ScoreCalculationType
+import team.incube.gsmc.domain.score.ReviewScoreCommand
 import team.incube.gsmc.domain.score.Score
+import team.incube.gsmc.domain.score.ScoreReviewHistory
 import team.incube.gsmc.domain.score.ScoreStatus
 import team.incube.gsmc.domain.score.port.out.ScorePersistencePort
+import team.incube.gsmc.domain.score.port.out.ScoreReviewHistoryPersistencePort
 import team.incube.gsmc.domain.score.port.out.ScoreTotalCacheInvalidationPort
 import team.incube.gsmc.domain.score.service.support.ScoreReviewSupport
 import team.incube.gsmc.domain.user.UserRole
@@ -35,6 +38,7 @@ class ApproveScoreServiceTest :
         val alertEventPublisherPort = mockk<AlertEventPublisherPort>()
         val scoreTotalCacheInvalidationPort = mockk<ScoreTotalCacheInvalidationPort>()
         val memberUtil = mockk<MemberUtil>()
+        val scoreReviewHistoryPersistencePort = mockk<ScoreReviewHistoryPersistencePort>()
         val service =
             ApproveScoreService(
                 scorePersistencePort,
@@ -42,12 +46,14 @@ class ApproveScoreServiceTest :
                 alertEventPublisherPort,
                 scoreTotalCacheInvalidationPort,
                 memberUtil,
-                ScoreReviewSupport(scorePersistencePort),
+                ScoreReviewSupport(scorePersistencePort, scoreReviewHistoryPersistencePort, memberUtil),
             )
 
         beforeEach {
             clearAllMocks()
             every { scoreTotalCacheInvalidationPort.invalidate(any()) } just runs
+            every { scoreReviewHistoryPersistencePort.save(any()) } answers { firstArg() }
+            every { memberUtil.getCurrentUserId() } returns 99L
         }
 
         fun score(status: ScoreStatus) =
@@ -93,7 +99,8 @@ class ApproveScoreServiceTest :
                         scorePersistencePort.save(
                             match {
                                 it.scoreStatus == ScoreStatus.APPROVED &&
-                                    it.rejectionReason == null
+                                    it.rejectionReason == null &&
+                                    it.reviewedAt != null
                             },
                         )
                     }
@@ -138,6 +145,102 @@ class ApproveScoreServiceTest :
                     exception.errorCode shouldBe ErrorCode.SCORE_NOT_FOUND
                     verify(exactly = 0) { alertPersistencePort.save(any()) }
                     verify(exactly = 0) { alertEventPublisherPort.publish(any()) }
+                }
+            }
+        }
+
+        Given("반려된 점수를 승인으로 정정할 때") {
+            val rejected = score(ScoreStatus.REJECTED).copy(rejectionReason = "기존 사유", version = 3L)
+            val correction = ReviewScoreCommand(ScoreStatus.REJECTED, 3L, "증빙을 다시 확인했습니다")
+
+            When("확인한 상태·버전과 사유를 보내면") {
+                Then("승인으로 정정하고 처리 전 상태·처리자·사유·버전을 감사 이력으로 남긴다") {
+                    every { memberUtil.getCurrentUserRole() } returns UserRole.TEACHER
+                    every { scorePersistencePort.findByIdForUpdate(1L) } returns rejected
+                    every { scorePersistencePort.save(any()) } answers { firstArg() }
+                    every { alertPersistencePort.save(any()) } answers { firstArg() }
+                    every { alertEventPublisherPort.publish(any()) } just runs
+
+                    service.execute(1L, correction) shouldBe true
+
+                    verify(exactly = 1) {
+                        scorePersistencePort.save(
+                            match { it.scoreStatus == ScoreStatus.APPROVED && it.rejectionReason == null },
+                        )
+                    }
+                    verify(exactly = 1) {
+                        scoreReviewHistoryPersistencePort.save(
+                            match<ScoreReviewHistory> {
+                                it.scoreId == 1L &&
+                                    it.fromStatus == ScoreStatus.REJECTED &&
+                                    it.toStatus == ScoreStatus.APPROVED &&
+                                    it.actorId == 99L &&
+                                    it.reason == "증빙을 다시 확인했습니다" &&
+                                    it.submissionVersion == 3L
+                            },
+                        )
+                    }
+                }
+            }
+
+            When("확인 값 없이 보내면") {
+                Then("INVALID_SCORE_REVIEW_INPUT 예외로 막고 저장하지 않는다") {
+                    every { memberUtil.getCurrentUserRole() } returns UserRole.TEACHER
+                    every { scorePersistencePort.findByIdForUpdate(1L) } returns rejected
+
+                    val exception = shouldThrow<GsmcException> { service.execute(1L) }
+
+                    exception.errorCode shouldBe ErrorCode.INVALID_SCORE_REVIEW_INPUT
+                    verify(exactly = 0) { scorePersistencePort.save(any()) }
+                }
+            }
+
+            When("사유 없이 보내면") {
+                Then("INVALID_SCORE_REVIEW_INPUT 예외가 발생한다") {
+                    every { memberUtil.getCurrentUserRole() } returns UserRole.TEACHER
+                    every { scorePersistencePort.findByIdForUpdate(1L) } returns rejected
+
+                    val exception = shouldThrow<GsmcException> { service.execute(1L, correction.copy(reason = " ")) }
+
+                    exception.errorCode shouldBe ErrorCode.INVALID_SCORE_REVIEW_INPUT
+                }
+            }
+
+            When("학생 재제출 등으로 버전이 바뀌었으면") {
+                Then("SCORE_REVIEW_CONFLICT 예외로 막고 저장하지 않는다") {
+                    every { memberUtil.getCurrentUserRole() } returns UserRole.TEACHER
+                    every { scorePersistencePort.findByIdForUpdate(1L) } returns rejected.copy(version = 4L)
+
+                    val exception = shouldThrow<GsmcException> { service.execute(1L, correction) }
+
+                    exception.errorCode shouldBe ErrorCode.SCORE_REVIEW_CONFLICT
+                    verify(exactly = 0) { scorePersistencePort.save(any()) }
+                }
+            }
+        }
+
+        Given("첫 심사에서") {
+            When("확인한 상태가 현재 상태와 다르면") {
+                Then("SCORE_REVIEW_CONFLICT 예외가 발생한다") {
+                    every { memberUtil.getCurrentUserRole() } returns UserRole.TEACHER
+                    every { scorePersistencePort.findByIdForUpdate(1L) } returns score(ScoreStatus.INCOMPLETE)
+
+                    val exception =
+                        shouldThrow<GsmcException> { service.execute(1L, ReviewScoreCommand(ScoreStatus.PENDING, 0L)) }
+
+                    exception.errorCode shouldBe ErrorCode.SCORE_REVIEW_CONFLICT
+                }
+            }
+
+            When("대체된 점수를 승인하면") {
+                Then("SCORE_NOT_REVIEWABLE 예외가 발생한다") {
+                    every { memberUtil.getCurrentUserRole() } returns UserRole.TEACHER
+                    every { scorePersistencePort.findByIdForUpdate(1L) } returns score(ScoreStatus.SUPERSEDED)
+
+                    val exception = shouldThrow<GsmcException> { service.execute(1L) }
+
+                    exception.errorCode shouldBe ErrorCode.SCORE_NOT_REVIEWABLE
+                    verify(exactly = 0) { scorePersistencePort.save(any()) }
                 }
             }
         }
