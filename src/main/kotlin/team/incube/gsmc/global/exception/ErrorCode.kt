@@ -30,6 +30,8 @@ enum class ErrorCode(
 
     // 점수
     SCORE_NOT_FOUND(HttpStatus.NOT_FOUND, "점수를 찾을 수 없습니다.", "NOT_FOUND"),
+    SCORE_REJECTION_NOT_FOUND(HttpStatus.NOT_FOUND, "반려 사례를 찾을 수 없습니다.", "NOT_FOUND"),
+    INVALID_SEARCH_KEYWORD(HttpStatus.BAD_REQUEST, "검색어는 100자 이하이어야 합니다.", "BAD_REQUEST"),
     CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "카테고리를 찾을 수 없습니다.", "NOT_FOUND"),
     INVALID_CATEGORY_TYPE(HttpStatus.BAD_REQUEST, "해당 요청에 사용할 수 없는 카테고리입니다.", "BAD_REQUEST"),
     INVALID_SCORE_VALUE(HttpStatus.BAD_REQUEST, "점수 값이 올바르지 않습니다.", "BAD_REQUEST"),
