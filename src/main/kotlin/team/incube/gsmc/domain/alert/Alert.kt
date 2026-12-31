@@ -6,7 +6,7 @@ import java.time.LocalDateTime
  * 알림 도메인 모델
  *
  * 인프라 의존성 없는 순수 도메인 객체로, 서비스 계층의 비즈니스 로직이 이 객체를 통해 알림을 다룬다.
- * [scoreId]는 점수 처리 결과 알림([AlertType.APPROVED]/[AlertType.REJECTED])에서만 값이 있으며,
+ * [scoreId]는 점수 처리 결과 알림([AlertType.APPROVED]/[AlertType.REJECTED]/[AlertType.REVIEW_CANCELLED])에서만 값이 있으며,
  * 연관 점수가 없는 알림을 고려해 nullable로 설계한다.
  * DB 연동이 필요한 경우 [team.incube.gsmc.domain.alert.adapter.out.persistence.entity.AlertJpaEntity]로 변환한다.
  *
@@ -71,6 +71,30 @@ data class Alert(
                 scoreId = scoreId,
                 alertType = AlertType.REJECTED,
                 content = "$categoryName 점수가 거절되었습니다. 사유: $rejectionReason",
+                isRead = false,
+                createdAt = LocalDateTime.now(),
+            )
+
+        /**
+         * 점수 심사 취소 알림을 생성한다. 학생이 취소 사유를 확인할 수 있도록 [content]에 포함한다.
+         *
+         * @param userId 점수 소유 학생(수신자) ID
+         * @param scoreId 심사가 취소된 점수 요청 ID
+         * @param categoryName 점수가 속한 카테고리명
+         * @param reason 취소 사유
+         */
+        fun reviewCancelled(
+            userId: Long,
+            scoreId: Long,
+            categoryName: String,
+            reason: String,
+        ): Alert =
+            Alert(
+                alertId = 0,
+                userId = userId,
+                scoreId = scoreId,
+                alertType = AlertType.REVIEW_CANCELLED,
+                content = "$categoryName 점수의 심사가 취소되어 다시 심사 대기 중입니다. 사유: $reason",
                 isRead = false,
                 createdAt = LocalDateTime.now(),
             )

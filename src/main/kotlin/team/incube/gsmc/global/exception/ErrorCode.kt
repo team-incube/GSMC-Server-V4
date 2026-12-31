@@ -40,6 +40,17 @@ enum class ErrorCode(
         "같은 카테고리에 심사 중이거나 반려된 다른 신청이 있어 승인을 되돌릴 수 없습니다. 그 신청을 먼저 처리해 주세요.",
         "CONFLICT",
     ),
+    SCORE_REVIEW_CONFLICT(
+        HttpStatus.CONFLICT,
+        "다른 처리로 점수 상태나 제출 내용이 바뀌었습니다. 최신 정보를 다시 불러온 뒤 처리해 주세요.",
+        "CONFLICT",
+    ),
+    SCORE_NOT_REVIEWABLE(HttpStatus.CONFLICT, "새 승인으로 대체된 점수는 직접 심사할 수 없습니다.", "CONFLICT"),
+    INVALID_SCORE_REVIEW_INPUT(
+        HttpStatus.BAD_REQUEST,
+        "심사 취소·정정에는 확인한 점수 상태와 버전, 1자 이상 500자 이하의 사유가 필요합니다.",
+        "BAD_REQUEST",
+    ),
     INVALID_ACADEMIC_SUBJECT(HttpStatus.BAD_REQUEST, "해당 학년·학기·학과에서 입력할 수 없는 과목입니다.", "BAD_REQUEST"),
     ACADEMIC_GRADE_INCOMPLETE(HttpStatus.BAD_REQUEST, "교과성적 입력이 완료되지 않았습니다.", "BAD_REQUEST"),
     ACADEMIC_GRADE_LOCKED(HttpStatus.CONFLICT, "승인된 교과성적은 수정할 수 없습니다.", "CONFLICT"),
