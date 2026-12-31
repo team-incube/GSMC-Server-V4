@@ -8,6 +8,7 @@ import team.incube.gsmc.domain.category.CategoryType
 import team.incube.gsmc.domain.score.MemberPendingScore
 import team.incube.gsmc.domain.score.MemberTotalScore
 import team.incube.gsmc.domain.score.Percentile
+import team.incube.gsmc.domain.score.ReviewScoreCommand
 import team.incube.gsmc.domain.score.Score
 import team.incube.gsmc.domain.score.ScoreCategoryGroup
 import team.incube.gsmc.domain.score.ScoreStatus
@@ -16,6 +17,7 @@ import team.incube.gsmc.domain.score.port.`in`.AppendMyScoreOnlyUseCase
 import team.incube.gsmc.domain.score.port.`in`.AppendMyScoreWithFileUseCase
 import team.incube.gsmc.domain.score.port.`in`.AppendMyScoreWithValueUseCase
 import team.incube.gsmc.domain.score.port.`in`.ApproveScoreUseCase
+import team.incube.gsmc.domain.score.port.`in`.CancelScoreReviewUseCase
 import team.incube.gsmc.domain.score.port.`in`.FetchMemberPendingScoresUseCase
 import team.incube.gsmc.domain.score.port.`in`.FetchMyPercentInClassUseCase
 import team.incube.gsmc.domain.score.port.`in`.FetchMyPercentInGradeUseCase
@@ -35,7 +37,7 @@ import team.incube.gsmc.domain.score.port.`in`.RemoveScoreUseCase
 import team.incube.gsmc.domain.score.port.`in`.SubmitProjectParticipationUseCase
 
 /**
- * 점수 조회/추가/수정/승인/거절/삭제 GraphQL Query·Mutation 리졸버입니다.
+ * 점수 조회/추가/수정/승인/거절/심사 취소/삭제 GraphQL Query·Mutation 리졸버입니다.
  * 각 Query/Mutation을 대응하는 UseCase에 위임하는 것 외의 비즈니스 로직은 갖지 않습니다.
  */
 @Controller
@@ -61,6 +63,7 @@ class ScoreWebAdapter(
     private val approveScoreUseCase: ApproveScoreUseCase,
     private val rejectScoreUseCase: RejectScoreUseCase,
     private val removeScoreUseCase: RemoveScoreUseCase,
+    private val cancelScoreReviewUseCase: CancelScoreReviewUseCase,
 ) {
     @QueryMapping
     fun myScores(
@@ -170,13 +173,20 @@ class ScoreWebAdapter(
     @MutationMapping
     fun approveScore(
         @Argument scoreId: Long,
-    ): Boolean = approveScoreUseCase.execute(scoreId)
+        @Argument input: ApproveScoreInput?,
+    ): Boolean = approveScoreUseCase.execute(scoreId, input?.toCommand() ?: ReviewScoreCommand())
 
     @MutationMapping
     fun rejectScore(
         @Argument scoreId: Long,
         @Argument input: RejectScoreInput,
-    ): Boolean = rejectScoreUseCase.execute(scoreId, input.rejectionReason)
+    ): Boolean = rejectScoreUseCase.execute(scoreId, input.rejectionReason, input.toCommand())
+
+    @MutationMapping
+    fun cancelScoreReview(
+        @Argument scoreId: Long,
+        @Argument input: CancelScoreReviewInput,
+    ): Boolean = cancelScoreReviewUseCase.execute(scoreId, input.toCommand())
 
     @MutationMapping
     fun deleteScore(

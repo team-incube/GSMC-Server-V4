@@ -16,6 +16,8 @@ enum AlertType {
     APPROVED
     """점수가 반려되었습니다."""
     REJECTED
+    """점수의 심사가 취소되어 다시 심사 대기 상태가 되었습니다."""
+    REVIEW_CANCELLED
 }
 
 """지정 알림까지 읽음 처리하기 위한 입력입니다."""

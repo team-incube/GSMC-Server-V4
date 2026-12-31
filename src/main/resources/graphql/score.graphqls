@@ -22,8 +22,12 @@ type Score {
     rejectionReason: String
     """연결된 DataGSM 프로젝트 식별자입니다. 프로젝트 참여 점수가 아니면 null입니다."""
     dgProjectId: ID
-    """점수의 최근 수정 시각입니다."""
+    """점수의 최근 수정 시각입니다. 학생 수정·재제출에도 바뀌므로 심사 결정 시각으로 쓰지 않습니다."""
     updatedAt: DateTime!
+    """교사가 마지막으로 승인 또는 반려를 결정한 시각입니다. 학생 수정·재제출과 심사 취소로는 바뀌지 않습니다. 아직 결정된 적이 없거나 이 값이 기록되기 전에 심사된 점수이면 null입니다."""
+    reviewedAt: DateTime
+    """제출·심사 버전입니다. 학생 수정·재제출과 교사 심사·취소·정정 때마다 1씩 오릅니다. 심사 요청의 expectedVersion에 화면에서 읽은 값을 보내 오래된 화면의 요청을 막습니다."""
+    version: Int!
     """신청할 때 사용한 카테고리 유형입니다. 저장된 값이 없으면 null입니다."""
     submittedCategoryType: CategoryType
     """실제 활동일입니다. 활동일이 저장되기 전에 신청한 점수이거나 입력하지 않은 경우 null입니다."""
@@ -80,6 +84,8 @@ enum ScoreStatus {
     APPROVED
     """교사 이상 권한으로 반려된 상태입니다."""
     REJECTED
+    """비누적 카테고리에서 새 승인에 밀려난 이전 승인입니다. 인정 점수에는 반영되지 않으며, 새 승인이 취소되거나 반려되면 가장 최근에 밀려난 점수가 다시 APPROVED로 복구됩니다."""
+    SUPERSEDED
 }
 
 """심사 대기 점수 조회 조건입니다. 지정하지 않은 조건은 검색 필터에서 제외됩니다."""
@@ -239,10 +245,34 @@ input PatchMyScoreInput {
     competitionType: AwardCompetitionType
 }
 
+"""점수 승인 입력입니다. 처음 심사하는 점수는 생략할 수 있고, 값을 보내면 검증합니다."""
+input ApproveScoreInput {
+    """화면에서 확인한 점수 상태입니다. 반려된 점수를 승인으로 정정할 때 필수이며, 현재 상태와 다르면 CONFLICT 오류로 거부됩니다."""
+    expectedStatus: ScoreStatus
+    """화면에서 확인한 점수 버전(Score.version)입니다. 반려된 점수를 승인으로 정정할 때 필수이며, 현재 버전과 다르면 CONFLICT 오류로 거부됩니다."""
+    expectedVersion: Int
+    """1자 이상 500자 이하의 정정 사유입니다. 반려된 점수를 승인으로 정정할 때 필수입니다."""
+    reason: String
+}
+
 """점수 반려 입력입니다."""
 input RejectScoreInput {
-    """1자 이상 500자 이하의 반려 사유입니다."""
+    """1자 이상 500자 이하의 반려 사유입니다. 승인된 점수를 반려로 정정할 때는 정정 사유로도 기록됩니다."""
     rejectionReason: String!
+    """화면에서 확인한 점수 상태입니다. 승인된 점수를 반려로 정정할 때 필수이며, 현재 상태와 다르면 CONFLICT 오류로 거부됩니다."""
+    expectedStatus: ScoreStatus
+    """화면에서 확인한 점수 버전(Score.version)입니다. 승인된 점수를 반려로 정정할 때 필수이며, 현재 버전과 다르면 CONFLICT 오류로 거부됩니다."""
+    expectedVersion: Int
+}
+
+"""심사 취소 입력입니다."""
+input CancelScoreReviewInput {
+    """화면에서 확인한 점수 상태입니다. APPROVED 또는 REJECTED여야 하며, 현재 상태와 다르면 CONFLICT 오류로 거부됩니다."""
+    expectedStatus: ScoreStatus!
+    """화면에서 확인한 점수 버전(Score.version)입니다. 현재 버전과 다르면 CONFLICT 오류로 거부됩니다."""
+    expectedVersion: Int!
+    """1자 이상 500자 이하의 취소 사유입니다."""
+    reason: String!
 }
 
 """DataGSM 프로젝트 참여 점수 신청 입력입니다."""
@@ -264,10 +294,12 @@ type Mutation {
     submitProjectParticipation(dgProjectId: ID!, input: SubmitProjectParticipationInput!): Score!
     """현재 사용자가 심사중인 본인 점수를 부분 수정합니다. 심사중이 아닌 점수는 CONFLICT 오류로 거부됩니다."""
     patchMyScore(scoreId: ID!, input: PatchMyScoreInput!): Score!
-    """교사 이상 권한이 점수를 승인합니다."""
-    approveScore(scoreId: ID!): Boolean!
-    """교사 이상 권한이 사유와 함께 점수를 반려합니다."""
+    """교사 이상 권한이 점수를 승인합니다. 반려된 점수의 승인 정정에는 input이 필요하고 감사 이력이 남습니다. 이미 승인된 점수는 변경 없이 true를 반환합니다. 비누적 카테고리의 기존 승인 점수는 SUPERSEDED로 보존됩니다."""
+    approveScore(scoreId: ID!, input: ApproveScoreInput): Boolean!
+    """교사 이상 권한이 사유와 함께 점수를 반려합니다. 승인된 점수의 반려 정정에는 expectedStatus·expectedVersion이 필요하고 감사 이력이 남으며, 비누적 카테고리의 이전 승인 점수가 복구됩니다."""
     rejectScore(scoreId: ID!, input: RejectScoreInput!): Boolean!
+    """교사 이상 권한이 승인 또는 반려된 점수를 심사 대기(PENDING)로 되돌립니다. 감사 이력이 남고 학생에게 알림이 갑니다. 승인을 취소하면 비누적 카테고리의 이전 승인 점수가 복구됩니다."""
+    cancelScoreReview(scoreId: ID!, input: CancelScoreReviewInput!): Boolean!
     """교사 이상 권한이 점수를 삭제합니다."""
     deleteScore(scoreId: ID!): Boolean!
 }
