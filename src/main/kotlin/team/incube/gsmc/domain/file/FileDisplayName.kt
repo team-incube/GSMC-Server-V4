@@ -43,7 +43,8 @@ object FileDisplayName {
     /** 구분자(`_`)와 겹치지 않도록 밑줄도 `-`로 바꾼다. */
     private fun clean(value: String): String = value.trim().replace(UNSAFE, "-").trim('-')
 
-    private fun extensionOf(originalName: String): String? =
+    /** 원본 파일명의 확장자를 소문자로 돌려준다. 영문·숫자 10자 이하가 아니면 null이다. */
+    fun extensionOf(originalName: String): String? =
         originalName
             .substringAfterLast('.', missingDelimiterValue = "")
             .takeIf { it.matches(EXTENSION) }
