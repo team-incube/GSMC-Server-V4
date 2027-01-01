@@ -259,9 +259,9 @@ input ApproveScoreInput {
 input RejectScoreInput {
     """1자 이상 500자 이하의 반려 사유입니다. 승인된 점수를 반려로 정정할 때는 정정 사유로도 기록됩니다."""
     rejectionReason: String!
-    """화면에서 확인한 점수 상태입니다. 승인된 점수를 반려로 정정할 때 필수이며, 현재 상태와 다르면 CONFLICT 오류로 거부됩니다."""
+    """화면에서 확인한 점수 상태입니다. 승인된 점수를 반려로 정정할 때 필수입니다. 보내면 이미 반려된 점수의 사유를 고칠 때도 확인하며, 현재 상태와 다르면 CONFLICT 오류로 거부됩니다."""
     expectedStatus: ScoreStatus
-    """화면에서 확인한 점수 버전(Score.version)입니다. 승인된 점수를 반려로 정정할 때 필수이며, 현재 버전과 다르면 CONFLICT 오류로 거부됩니다."""
+    """화면에서 확인한 점수 버전(Score.version)입니다. 승인된 점수를 반려로 정정할 때 필수입니다. 보내면 이미 반려된 점수의 사유를 고칠 때도 확인하며, 현재 버전과 다르면 CONFLICT 오류로 거부됩니다."""
     expectedVersion: Int
 }
 
@@ -296,7 +296,7 @@ type Mutation {
     patchMyScore(scoreId: ID!, input: PatchMyScoreInput!): Score!
     """교사 이상 권한이 점수를 승인합니다. 반려된 점수의 승인 정정에는 input이 필요하고 감사 이력이 남습니다. 이미 승인된 점수는 변경 없이 true를 반환합니다. 비누적 카테고리의 기존 승인 점수는 SUPERSEDED로 보존됩니다."""
     approveScore(scoreId: ID!, input: ApproveScoreInput): Boolean!
-    """교사 이상 권한이 사유와 함께 점수를 반려합니다. 승인된 점수의 반려 정정에는 expectedStatus·expectedVersion이 필요하고 감사 이력이 남으며, 비누적 카테고리의 이전 승인 점수가 복구됩니다."""
+    """교사 이상 권한이 사유와 함께 점수를 반려합니다. 승인된 점수의 반려 정정에는 expectedStatus·expectedVersion이 필요하고 감사 이력이 남으며, 비누적 카테고리의 이전 승인 점수가 복구됩니다. 이미 반려된 점수는 사유만 고치고 알림을 보내지 않으며, expectedStatus·expectedVersion을 보냈다면 먼저 확인합니다."""
     rejectScore(scoreId: ID!, input: RejectScoreInput!): Boolean!
     """교사 이상 권한이 승인 또는 반려된 점수를 심사 대기(PENDING)로 되돌립니다. 감사 이력이 남고 학생에게 알림이 갑니다. 승인을 취소하면 비누적 카테고리의 이전 승인 점수가 복구됩니다."""
     cancelScoreReview(scoreId: ID!, input: CancelScoreReviewInput!): Boolean!

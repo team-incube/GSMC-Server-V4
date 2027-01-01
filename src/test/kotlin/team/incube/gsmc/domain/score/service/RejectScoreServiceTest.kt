@@ -176,6 +176,58 @@ class RejectScoreServiceTest :
                 }
             }
 
+            When("다른 교사가 먼저 반려한 심사 대기 건을 기대 상태 PENDING으로 다시 반려하면") {
+                Then("SCORE_REVIEW_CONFLICT 예외로 막고 먼저 남긴 사유를 덮어쓰지 않는다") {
+                    every { memberUtil.getCurrentUserRole() } returns UserRole.TEACHER
+                    every {
+                        scorePersistencePort.findByIdForUpdate(1L)
+                    } returns score(ScoreStatus.REJECTED).copy(rejectionReason = "A 교사 사유", version = 1L)
+
+                    val exception =
+                        shouldThrow<GsmcException> {
+                            service.execute(1L, "B 교사 사유", ReviewScoreCommand(ScoreStatus.PENDING, 0L))
+                        }
+
+                    exception.errorCode shouldBe ErrorCode.SCORE_REVIEW_CONFLICT
+                    verify(exactly = 0) { scorePersistencePort.save(any()) }
+                    verify(exactly = 0) { scoreRejectionPersistencePort.updateLatestReasonByScoreId(any(), any()) }
+                }
+            }
+
+            When("반려 상태에서 사유만 고치며 버전이 바뀐 화면의 값을 보내면") {
+                Then("SCORE_REVIEW_CONFLICT 예외로 막는다") {
+                    every { memberUtil.getCurrentUserRole() } returns UserRole.TEACHER
+                    every {
+                        scorePersistencePort.findByIdForUpdate(1L)
+                    } returns score(ScoreStatus.REJECTED).copy(rejectionReason = "기존 사유", version = 3L)
+
+                    val exception =
+                        shouldThrow<GsmcException> {
+                            service.execute(1L, "새 사유", ReviewScoreCommand(ScoreStatus.REJECTED, 2L))
+                        }
+
+                    exception.errorCode shouldBe ErrorCode.SCORE_REVIEW_CONFLICT
+                    verify(exactly = 0) { scorePersistencePort.save(any()) }
+                }
+            }
+
+            When("반려 상태에서 현재 상태·버전을 확인하고 사유만 고치면") {
+                Then("사유를 고친다") {
+                    every { memberUtil.getCurrentUserRole() } returns UserRole.TEACHER
+                    every {
+                        scorePersistencePort.findByIdForUpdate(1L)
+                    } returns score(ScoreStatus.REJECTED).copy(rejectionReason = "기존 사유", version = 3L)
+                    every { scorePersistencePort.save(any()) } answers { firstArg() }
+
+                    val result = service.execute(1L, "새 사유", ReviewScoreCommand(ScoreStatus.REJECTED, 3L))
+
+                    result shouldBe true
+                    verify(exactly = 1) { scorePersistencePort.save(match { it.rejectionReason == "새 사유" }) }
+                    verify(exactly = 1) { scoreRejectionPersistencePort.updateLatestReasonByScoreId(1L, "새 사유") }
+                    verify(exactly = 0) { alertPersistencePort.save(any()) }
+                }
+            }
+
             When("존재하지 않는 점수를 거절하면") {
                 Then("SCORE_NOT_FOUND 예외가 발생한다") {
                     every { memberUtil.getCurrentUserRole() } returns UserRole.TEACHER
