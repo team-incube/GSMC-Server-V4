@@ -29,7 +29,8 @@ private const val MAX_REJECTION_REASON_LENGTH = 500
  * 조회는 [ScorePersistencePort.findByIdForUpdate]로 비관적 쓰기 락을 걸어, 같은 점수에 대한 동시
  * 승인/거절 요청이 서로의 조회~저장 사이에 끼어들어 lost update를 일으키지 않도록 한다. 이미
  * `REJECTED`인 점수를 다시 거절하는 경우, 거절 사유가 기존과 다르면 사유만 갱신해 저장하고 같으면
- * 저장 없이 끝낸다. 반려할 때마다 [ScoreRejectionPersistencePort]에 반려 사례를 남기며, 사유만 고친 경우에는
+ * 저장 없이 끝낸다. 이때도 기대 상태·버전이 오면 먼저 확인해, 다른 교사가 먼저 반려한 건을 확인 없이 덮어쓰지 않는다.
+ * 반려할 때마다 [ScoreRejectionPersistencePort]에 반려 사례를 남기며, 사유만 고친 경우에는
  * 새 사례를 만들지 않고 가장 최근 사례의 사유를 고친다. 어느 쪽이든 알림 저장·SSE 발행·캐시 무효화는 스킵해 알림이 중복 생성되지 않는다.
  * 승인된 점수를 반려로 정정할 때는 확인한 상태·버전이 필요하고, 반려 사유를 정정 사유로 감사 이력에 남긴다.
  * 승인이었던 비누적 점수를 반려하면 [ScoreReviewSupport.restoreSuperseded]로 이전 승인 점수를 복구한다.
@@ -60,6 +61,7 @@ class RejectScoreService(
 
         val score = scorePersistencePort.findByIdForUpdate(scoreId) ?: throw GsmcException(ErrorCode.SCORE_NOT_FOUND)
         if (score.scoreStatus == ScoreStatus.REJECTED) {
+            scoreReviewSupport.verifyExpectation(score, command, required = false)
             if (score.rejectionReason != rejectionReason) {
                 scorePersistencePort.save(score.copy(rejectionReason = rejectionReason))
                 scoreRejectionPersistencePort.updateLatestReasonByScoreId(score.scoreId, rejectionReason)
