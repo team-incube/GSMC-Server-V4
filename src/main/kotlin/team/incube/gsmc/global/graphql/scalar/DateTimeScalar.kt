@@ -18,7 +18,16 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/**
+ * GraphQL `DateTime` 스칼라입니다.
+ *
+ * 서버는 [team.incube.gsmc.global.config.TimeZoneConfig]로 JVM 기본 시간대를 UTC로 두기 때문에,
+ * 엔티티와 도메인의 [LocalDateTime]은 모두 UTC 기준 시각입니다. 직렬화할 때 [LocalDateTime]을 UTC로 해석한 뒤
+ * 같은 순간의 한국 시간(`+09:00`)으로 바꿔 내려 줍니다.
+ */
 object DateTimeScalar {
+    private val SEOUL: ZoneId = ZoneId.of("Asia/Seoul")
+
     val DateTime: GraphQLScalarType =
         GraphQLScalarType
             .newScalar()
@@ -51,7 +60,8 @@ object DateTimeScalar {
 
                             is LocalDateTime -> {
                                 dataFetcherResult
-                                    .atZone(ZoneId.of("Asia/Seoul"))
+                                    .atOffset(ZoneOffset.UTC)
+                                    .atZoneSameInstant(SEOUL)
                                     .toOffsetDateTime()
                                     .format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
                             }
